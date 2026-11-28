@@ -63,6 +63,7 @@ class Ip029aTests(unittest.TestCase):
     def test_2k_pro_uses_the_consumer_model_name(self):
         model_names = run_path(str(COMP / "const.py"))["TARGET_MODELS"]
         self.assertEqual(model_names[MI_360_2K_PRO], "Mi 360 Home Security Camera 2K Pro")
+        self.assertEqual(model_names["chuangmi.camera.060a02"], "IMILAB C22")
 
     def test_profile_opt_in_defaults_off_and_persists_boolean(self):
         module = ast.parse((COMP / "protocol/session.py").read_text())

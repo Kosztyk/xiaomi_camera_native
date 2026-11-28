@@ -2,11 +2,12 @@
 
 ## Unreleased
 
-- Enable left, right, up and down on `chuangmi.camera.060a02` through the
+- Enable left, right, up and down on the IMILAB C22 (`chuangmi.camera.060a02`) through the
   Home Assistant device buttons and camera popup. A user confirmed physical
   movement in all four directions over MISS/CS2 (`cs2+tcp`) with a Singapore
   (`sg`) account on Home Assistant Core 2026.11.3, camera firmware
   `5.1.7_0370`. [Hardware report](docs/PTZ_HARDWARE_VERIFICATION_2026-11-29_060a02.md)
+- Show **IMILAB C22** as the model name in Home Assistant.
 - Show the camera popup movement controls as a round D-pad (up, left, right
   and down around a centre dot) instead of a single row of buttons. Behaviour
   is unchanged: one press is one step, unsupported directions stay hidden.

@@ -14,4 +14,5 @@ TARGET_MODELS = {
     "chuangmi.camera.ipc020": "IMILAB Outdoor PTZ N Series (TEST)",
     "chuangmi.camera.046c04": "Xiaomi Smart Camera C200",
     "mxiang.camera.c301": "Xiaomi Smart Camera C301",
+    "chuangmi.camera.060a02": "IMILAB C22",
 }

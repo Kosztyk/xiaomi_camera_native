@@ -1,10 +1,10 @@
-# `chuangmi.camera.060a02` — user hardware report, 2026-11-29
+# IMILAB C22 (`chuangmi.camera.060a02`) — user hardware report, 2026-11-29
 
 **Evidence type:** Owner-reported physical PTZ movement, **not independently reviewed video or camera telemetry**. This report is based on the owner's direct test feedback, not an automated or simulated result. One camera was used.
 
 ## Environment
 
-- Camera model ID: `chuangmi.camera.060a02` (IMILAB-branded image overlay; retail name not confirmed).
+- Camera: **IMILAB C22** (`chuangmi.camera.060a02`), identified by the owner; consistent with the device reporting a 1620p top resolution (C22 is a 2880×1620 pan/tilt camera).
 - Camera firmware: `5.1.7_0370` (as reported by Xiaomi Home / MIoT).
 - Xiaomi account region: **Singapore (`sg`)**.
 - Home Assistant Core **2026.11.3** (Home Assistant OS).
