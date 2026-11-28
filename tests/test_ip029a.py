@@ -21,6 +21,7 @@ VERIFIED = {
     "chuangmi.camera.ip029a",
     "chuangmi.camera.046c04",
     "mxiang.camera.c301",
+    "chuangmi.camera.060a02",
 }
 EXPERIMENTAL = {"chuangmi.camera.ipc020"}
 

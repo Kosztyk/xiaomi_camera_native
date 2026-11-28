@@ -47,11 +47,14 @@ class ReviewerTests(unittest.TestCase):
         self.assertIn("Copyright (c) 2026 Kosztyk", root_license)
         self.assertIn("Copyright (c) 2022 Alexey Khit", root_license)
         report = (ROOT / "docs/PTZ_HARDWARE_VERIFICATION_2026-10-24.md").read_text()
-        for model in VERIFIED - {"chuangmi.camera.ip029a", MI_360_2K_PRO}:
+        for model in VERIFIED - {"chuangmi.camera.ip029a", MI_360_2K_PRO, "chuangmi.camera.060a02"}:
             self.assertIn(model, report)
         ip029a_report = (ROOT / "docs/PTZ_HARDWARE_VERIFICATION_2026-11-12_ip029a.md").read_text()
         self.assertIn("chuangmi.camera.ip029a", ip029a_report)
         self.assertIn("one camera", ip029a_report.lower())
+        report_060a02 = (ROOT / "docs/PTZ_HARDWARE_VERIFICATION_2026-11-29_060a02.md").read_text()
+        self.assertIn("chuangmi.camera.060a02", report_060a02)
+        self.assertIn("one camera", report_060a02.lower())
         validation = (ROOT / "VALIDATION.md").read_text()
         self.assertIn(MI_360_2K_PRO, validation)
         self.assertIn("https://github.com/Kosztyk/xiaomi_camera_native/issues/7", validation)
