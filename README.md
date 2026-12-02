@@ -34,6 +34,7 @@ No go2rtc process, bridge container, add-on or Xiaomi native SDK is required by 
 | Xiaomi Smart Camera PTZ Version 2K (China) | `chuangmi.camera.ip029a` | MISS/CS2 | Left, right, up, down | HD, quality 2 |
 | Xiaomi Smart Camera C200 | `chuangmi.camera.046c04` | MISS/CS2 | Left, right, up, down | HD, quality 3 |
 | Xiaomi Smart Camera C301 | `mxiang.camera.c301` | MISS/CS2 | Left, right, up, down | Automatic, quality 0 |
+| IMILAB C22 | `chuangmi.camera.060a02` | MISS/CS2 | Left, right, up, down | HD, quality 2 |
 | IMILAB outdoor PTZ (China) | `chuangmi.camera.ipc020` | TUTK/UDP, opt-in | Left and right, opt-in and live-only | HD |
 
 The CS2 models in the table create their movement buttons automatically. The 2K Pro owner confirmed all four directions from the device buttons and the popup using a Europe (`de`) account on Home Assistant Core 2026.11.3. [Issue #7 field report](https://github.com/Kosztyk/xiaomi_camera_native/issues/7)

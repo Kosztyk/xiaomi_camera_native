@@ -4,10 +4,10 @@
   const TAG = "xiaomi-camera-ptz-controls";
   const PATCH = Symbol.for("xiaomi_camera_native.camera_controls");
   const DIRECTIONS = [
-    ["left", "Pan left", "M20 12H4m7-7-7 7 7 7"],
-    ["up", "Tilt up", "M12 20V4m-7 7 7-7 7 7"],
-    ["down", "Tilt down", "M12 4v16m-7-7 7 7 7-7"],
-    ["right", "Pan right", "M4 12h16m-7-7 7 7-7 7"],
+    ["left", "Pan left", "M15 5l-7 7 7 7"],
+    ["up", "Tilt up", "M5 15l7-7 7 7"],
+    ["down", "Tilt down", "M5 9l7 7 7-7"],
+    ["right", "Pan right", "M9 5l7 7-7 7"],
   ];
 
   class CameraControls extends HTMLElement {
@@ -21,36 +21,47 @@
       // All markup is fixed; state, entity IDs and errors never enter HTML.
       this.shadowRoot.innerHTML = `
         <style>
-          :host { display: block; flex: 1 1 260px; min-width: 0;
-            margin-inline-end: auto; color: var(--primary-text-color, #222); }
-          .row { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+          /* Round D-pad: up/left/right/down around a centre dot. Hidden arrows keep their grid cell. */
+          :host { display: block; flex: 0 0 auto; margin-inline-end: auto;
+            padding: 4px 8px; color: var(--primary-text-color, #222); }
+          .wrap { display: flex; align-items: center; gap: 12px; }
           .label { font: 500 13px/1.4 var(--primary-font-family, sans-serif);
             color: var(--secondary-text-color, #666); }
-          .arrows { display: flex; gap: 6px; }
+          .arrows { position: relative; width: 132px; height: 132px; border-radius: 50%;
+            display: grid; grid-template-columns: 44px 44px 44px; grid-template-rows: 44px 44px 44px;
+            grid-template-areas: ". up ." "left center right" ". down .";
+            background: var(--secondary-background-color, rgba(127,127,127,.15));
+            border: 1px solid var(--divider-color, rgba(127,127,127,.3));
+            box-shadow: inset 0 0 0 10px var(--card-background-color, transparent); }
+          .center { grid-area: center; align-self: center; justify-self: center;
+            width: 30px; height: 30px; border-radius: 50%;
+            background: var(--card-background-color, #fff);
+            border: 1px solid var(--divider-color, rgba(127,127,127,.3)); }
           button[hidden] { display: none; }
           button { display: inline-flex; justify-content: center; align-items: center;
-            width: 44px; height: 44px; padding: 10px; box-sizing: border-box;
-            border: 1px solid var(--divider-color, #ddd); border-radius: 12px;
-            background: var(--card-background-color, #fff);
+            width: 44px; height: 44px; padding: 8px; box-sizing: border-box;
+            border: none; border-radius: 50%; background: transparent;
             color: var(--primary-text-color, #222); cursor: pointer;
             touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+          button[data-direction="up"] { grid-area: up; }
+          button[data-direction="down"] { grid-area: down; }
+          button[data-direction="left"] { grid-area: left; }
+          button[data-direction="right"] { grid-area: right; }
           button:hover:not(:disabled), button:active:not(:disabled) {
-            background: var(--secondary-background-color, #eee);
+            background: var(--card-background-color, #fff);
             color: var(--primary-color, #03a9f4); }
-          button:focus-visible { outline: 2px solid var(--primary-color, #03a9f4);
-            outline-offset: 2px; }
-          button:disabled { opacity: .4; cursor: default; }
-          svg { width: 24px; height: 24px; fill: none; stroke: currentColor;
-            stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+          button:focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 0; }
+          button:disabled { opacity: .35; cursor: default; }
+          svg { width: 26px; height: 26px; fill: none; stroke: currentColor;
+            stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
           .status { font: 12px/1.4 var(--primary-font-family, sans-serif);
             margin-top: 6px; color: var(--secondary-text-color, #666); }
           .status:empty { display: none; }
           .status.error { color: var(--error-color, #db4437); }
-          @media (max-width: 420px) { .row { gap: 8px; } }
         </style>
-        <div class="row" role="group" aria-label="Camera movement">
+        <div class="wrap" role="group" aria-label="Camera movement">
+          <div class="arrows"><span class="center" aria-hidden="true"></span></div>
           <span class="label">Move camera</span>
-          <div class="arrows"></div>
         </div>
         <div class="status" role="status" aria-live="polite"></div>`;
       const arrows = this.shadowRoot.querySelector(".arrows");
