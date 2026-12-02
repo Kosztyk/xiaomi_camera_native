@@ -6,7 +6,7 @@
 
 Xiaomi Camera Native streams compatible cameras to Home Assistant over the local network. It uses **MISS over CS2** on most supported cameras and offers opt-in **TUTK LAN streaming and horizontal pan** for the China-region IMILAB outdoor PTZ camera `chuangmi.camera.ipc020`. [ipc020 setup and hardware results](docs/IPC020.md)
 
-**Version 0.3.16** adds four-direction pan and tilt for the **Mi 360 Home Security Camera 2K Pro** (`chuangmi.camera.021a04`). [Release notes](RELEASE_NOTES_0.3.16.md)
+**New in 0.3.17** — The IMILAB C22 now has four movement buttons. Supported cameras get an adaptive D-pad in the Home Assistant popup. It hides after 30 seconds of inactivity. Tap the picture or the restore button to bring it back. [Release notes](RELEASE_NOTES_0.3.17.md)
 
 Camera compatibility depends on model and firmware. The table below lists the hardware exercised in Home Assistant. [Validation details](VALIDATION.md)
 
@@ -19,7 +19,7 @@ Camera compatibility depends on model and firmware. The table below lists the ha
 - Original H.264/H.265 video output without transcoding.
 - A normal Home Assistant stream source for live view and snapshots.
 - Single-step movement in four directions on verified CS2 cameras and optional **left/right** on `ipc020`.
-- Movement arrows below the video in the standard camera pop-up, alongside **Download snapshot**.
+- Adaptive circular movement controls below the video or floating over it on constrained displays; configurable opacity, drag positioning and 30-second auto-hide with tap-to-reveal.
 - One shared video connection and, when required, one encoder per camera.
 - On-demand streaming, idle disconnection, bounded reconnection attempts and credential-safe diagnostics.
 
@@ -38,6 +38,8 @@ No go2rtc process, bridge container, add-on or Xiaomi native SDK is required by 
 | IMILAB outdoor PTZ (China) | `chuangmi.camera.ipc020` | TUTK/UDP, opt-in | Left and right, opt-in and live-only | HD |
 
 The CS2 models in the table create their movement buttons automatically. The 2K Pro owner confirmed all four directions from the device buttons and the popup using a Europe (`de`) account on Home Assistant Core 2026.11.3. [Issue #7 field report](https://github.com/Kosztyk/xiaomi_camera_native/issues/7)
+
+Kravets1996 contributed the C22 support and original round D-pad, and confirmed physical movement in all four directions on one C22 with firmware `5.1.7_0370`, a Singapore account and Home Assistant Core 2026.11.3. The test used CS2/TCP and H.265 video converted to H.264 at 720p. [PR #8](https://github.com/Kosztyk/xiaomi_camera_native/pull/8) · [Hardware report](docs/PTZ_HARDWARE_VERIFICATION_2026-11-29_060a02.md)
 
 For `ipc020`, the tester confirmed H.265 source video, H.264 output, and physical left/right movement with both the device buttons and the popup on firmware `4.0.9_0102` using `v0.3.14b5`. The camera uses the same two directions in Mi Home. [ipc020 hardware evidence](docs/IPC020.md#hardware-verification)
 
@@ -62,15 +64,9 @@ The documented minimum baseline is **Home Assistant 2025.3.0**. Initial live str
 
 ### Manual installation
 
-1. Download and extract the source ZIP from the [latest GitHub release](https://github.com/Kosztyk/xiaomi_camera_native/releases/latest).
-2. Copy the `custom_components/xiaomi_camera_native` directory to `/config/custom_components/`.
-3. Confirm that the manifest is located at:
-
-   ```text
-   /config/custom_components/xiaomi_camera_native/manifest.json
-   ```
-
-4. Restart Home Assistant, then [configure the integration](#configure-in-home-assistant).
+1. Download the asset ending in `-home-assistant.zip` from the [GitHub release](https://github.com/Kosztyk/xiaomi_camera_native/releases/latest).
+2. Extract it into your Home Assistant configuration directory. The manifest belongs at `/config/custom_components/xiaomi_camera_native/manifest.json`. If you downloaded GitHub's source ZIP, copy its `custom_components/xiaomi_camera_native` directory into `/config/custom_components/`.
+3. Restart Home Assistant and reload the browser or reopen the Companion app. For a first installation, [configure the integration](#configure-in-home-assistant).
 
 ### Configure in Home Assistant
 
@@ -158,11 +154,18 @@ Hardware-accelerated transcoding is not implemented.
 
 ### While watching video
 
-Open the camera's standard Home Assistant popup. The bottom bar shows the directions supported by that camera alongside **Download snapshot**. The `ipc020` popup shows Left and Right when horizontal pan is enabled.
+Open the camera's standard Home Assistant popup. In **Automatic** mode the circular D-pad sits below the video on roomy screens, and floats over the video when space is limited. The `ipc020` uses a compact horizontal pad with only Left and Right when horizontal pan is enabled.
+
+- Use the movement settings button to select Automatic, Floating overlay, or Below video; adjust overlay opacity (15–80%, default 35%) or choose a corner.
+- Drag the dedicated handle to reposition the floating controls. Preferences are remembered per camera in the current browser.
+- After 30 seconds without interaction the D-pad collapses to a small restore button. Tap the video away from native controls, or press that restore button, to reveal it. Tapping the video never sends a motor command. Camera state updates alone do not extend the timer.
+- Active movement, dragging, open settings and keyboard focus prevent automatic hiding. The timer restarts after interaction. Disable auto-hide in movement settings if desired.
+- The native player remains in place; the overlay reserves the bottom 44 pixels for playback controls. If there is insufficient space for 44-pixel touch targets, controls fall back below video. Native video-only fullscreen (including iOS) may not display HTML overlays; exit that fullscreen mode to access PTZ.
+- Manual hide/show remains available. The temporary inactivity hide is not saved across popup sessions. Settings may temporarily display below the video.
 
 Each press sends **one movement step**. The current video player stays in place, and the controls use the same button entities available on the camera's device page.
 
-The frontend helper loads automatically. If the arrows do not appear after upgrading:
+The controls attach automatically, including when a camera popup is already open as the module loads. To check the D-pad after upgrading, open the camera entity from its device page. A dashboard with a custom camera popup can display its own movement buttons.
 
 1. Restart Home Assistant and refresh the browser page.
 2. Try a hard refresh or fully reopen the Companion app.
@@ -258,6 +261,7 @@ Camera attributes include:
 | `ipc020` provisioning fails with code `-6` | Enable **Use TUTK LAN transport (ipc020)**. See the [ipc020 guide](docs/IPC020.md#troubleshooting) for the next diagnostic fields. |
 | Missing or poor-quality C200 video | Try HD or explicit Quality 3. |
 | C301 does not produce video | Start with Automatic camera quality. |
+| Snapshot returns HTTP 500 | Open live view, then check `connection_status`, `frames_received` and `last_snapshot_error`. If the camera is reconnecting, check the session log for a CS2 handshake timeout or a camera credential rejection. |
 | H.264 conversion fails | Confirm FFmpeg includes `libx264`, or try Original output. |
 | High CPU usage | Lower the H.264 height, close unused live views, or use Original when your playback client supports it. |
 | Movement controls report an error | Check `last_ptz_error`, camera reachability and account authentication. |
@@ -293,9 +297,7 @@ python3 -m compileall -q custom_components
 node --test tests/test_ipc020_frontend.js
 ```
 
-The suite covers packaging, translations, device cleanup, transport and
-stream recovery, movement restrictions and the camera popup. GitHub Actions
-also runs HACS and Hassfest validation. [Test scope and hardware results](VALIDATION.md)
+The suite covers packaging, translations, device cleanup, stream recovery, and movement controls. With Playwright and Chromium installed, run `python3 tests/ptz_browser_check.py` to exercise popup layout, fullscreen, touch and auto-hide. GitHub Actions also runs HACS and Hassfest validation. [Test scope and hardware results](VALIDATION.md)
 
 ## Credits and license
 

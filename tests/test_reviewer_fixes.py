@@ -33,7 +33,7 @@ class ReviewerTests(unittest.TestCase):
     def test_versions(self):
         manifest = json.loads((COMP / "manifest.json").read_text())
         version = manifest["version"]
-        self.assertEqual(version, "0.3.16")
+        self.assertEqual(version, "0.3.17")
         self.assertIn(f'VERSION = "{version}"', (COMP / "const.py").read_text())
         self.assertIn('camera-controls.js?v={VERSION}', (COMP / "frontend.py").read_text())
         workflow = (ROOT / ".github/workflows/release.yml").read_text()
@@ -56,6 +56,7 @@ class ReviewerTests(unittest.TestCase):
         self.assertIn("chuangmi.camera.060a02", report_060a02)
         self.assertIn("one camera", report_060a02.lower())
         validation = (ROOT / "VALIDATION.md").read_text()
+        self.assertIn("chuangmi.camera.060a02", validation)
         self.assertIn(MI_360_2K_PRO, validation)
         self.assertIn("https://github.com/Kosztyk/xiaomi_camera_native/issues/7", validation)
 

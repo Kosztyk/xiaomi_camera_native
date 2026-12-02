@@ -2,6 +2,26 @@
 
 This document distinguishes packaging checks from functional hardware testing.
 
+## Release validation (0.3.17)
+
+The stable release promotes the camera and popup implementation tested in `0.3.17b3`. The production package was checked with the Python regression suite, Node frontend tests and Chromium popup checks. The browser fixture exercises the 30-second timer, touch and keyboard restore, dragging, per-camera settings, late module loading, fullscreen, and horizontal-only controls. The historical beta report records six successful FFmpeg snapshots from generated video. [Beta test results](LOCAL_BETA_TEST_RESULTS.txt)
+
+On one Home Assistant Core 2026.11.3 installation, live snapshot requests on the C200, C301 and Mi 360 Home Security Camera 2K returned HTTP 500 during beta testing. The C301 also logged CS2 handshake timeouts and a MISS session credential rejection. The cause of the live snapshot failures remains open. Version 0.3.17 uses the snapshot and streaming implementation from 0.3.16. [Troubleshooting](README.md#diagnostics-and-troubleshooting)
+
+The release workflow runs after the main-branch packaging, HACS and Hassfest jobs pass. [GitHub validation runs](https://github.com/Kosztyk/xiaomi_camera_native/actions/workflows/validate.yml)
+
+## Private beta validation (0.3.17b3)
+
+The private build uses the PR #8 merge tree at `db49928` and the adaptive controls from b2. Chromium tests cover opening the module after the first native-style dialog render, loading the same script twice, fullscreen across nested shadow roots, and camera capability changes. The test uses a simulated Home Assistant dialog and service calls. The C22 physical movement evidence comes from the contributor's camera. [C22 hardware report](docs/PTZ_HARDWARE_VERIFICATION_2026-11-29_060a02.md)
+
+See `LOCAL_BETA_TEST_RESULTS.txt` for the checks run on this build. The commands below also apply to b3.
+
+## Private beta validation (0.3.17b2)
+
+This beta is based on the uploaded 0.3.16 repository and the PR #8 C22 allowlist. The IMILAB C22 (`chuangmi.camera.060a02`) physical movement evidence is owner-reported on one camera (firmware 5.1.7_0370, Singapore, HA Core 2026.11.3, CS2/TCP); not independently confirmed by video or position telemetry. [Hardware report](docs/PTZ_HARDWARE_VERIFICATION_2026-11-29_060a02.md).
+
+Run `python3 tools/validate_package.py`, `python3 -m unittest discover -s tests -v`, `node --test tests/test_ipc020_frontend.js`, and `python3 -m compileall -q custom_components`. For real Chromium layout and timing tests against a synthetic camera popup, install Playwright and Chromium, then run `python3 tests/ptz_browser_check.py` (optionally set `CHROMIUM_PATH` to an existing Chromium executable). These are not physical camera or live HA tests. HACS/Hassfest and mobile Companion app validation remain outstanding for this beta.
+
 ## Release validation (0.3.16)
 
 Run from the root of the repository:
@@ -24,6 +44,8 @@ The GitHub workflow also runs the `HACS Validation` and
 `Hassfest Validation` jobs before publishing the release.
 
 ## Hardware and runtime compatibility
+
+Kravets1996 tested the IMILAB C22 (`chuangmi.camera.060a02`) on firmware `5.1.7_0370` with a Singapore account and Home Assistant Core 2026.11.3. The owner observed left, right, up and down movement and live video over CS2/TCP on one camera. [C22 hardware report](docs/PTZ_HARDWARE_VERIFICATION_2026-11-29_060a02.md)
 
 The owner of a **Mi 360 Home Security Camera 2K Pro** (`chuangmi.camera.021a04`)
 reported MISS/CS2 streaming with a Europe (`de`) account on Home Assistant

@@ -1,0 +1,209 @@
+Xiaomi Camera Native 0.3.17b3
+
+PR #8 head      8b7ec1e0f5839664411a729c29ce41f766c6b27d
+Main            62b305645ed6de273ff338e9a992403ce3ad3cd4
+PR merge tree   db49928af21a20a7d26f7f8546fc2bfcf0c25618
+
+The PR merge tree passed 81 Python tests, its Node frontend test,
+the offline package validator and Python compileall.
+
+The b3 follow-up passed 81 Python tests, 3 Node tests, and all 29
+Chromium check groups. The package validator, Python compileall and
+the JavaScript syntax check passed. The browser test uses a simulated
+HA dialog and service calls. Its four new checks cover late loading
+inside an open dialog, repeated script loading, container and player
+fullscreen through shadow roots, and recovery from an unknown direction.
+
+A separate loopback check used the component's muxer, shared session,
+HTTP source, encoder and snapshot implementation. Real FFmpeg produced
+six decodable 320x180 JPEGs from generated video. Each of the following
+was checked during stream startup and again on the same warm session.
+
+  H.264 source, original output
+  H.265 source, original output
+  H.265 source, H.264 output
+
+All stable source files and the contributor's C22 hardware report
+are present. The C22 physical motion evidence comes from the author
+of PR #8. HACS, Hassfest and live b3 hardware tests are outstanding.
+
+Historical results follow.
+
+Xiaomi Camera Native v0.3.17b2 — local beta checks
+
+Source: supplied v0.3.16 full repository ZIP; prior b1 patch; PR #8 model and evidence.
+No remote writes. Stable publisher remains pinned to 0.3.16.
+
+=== PACKAGE ===
+PASS: Xiaomi Camera Native offline packaging checks
+
+=== PYTHON ===
+test_active_devices_and_other_entry_devices_are_untouched (test_device_cleanup.DeviceCleanupTests.test_active_devices_and_other_entry_devices_are_untouched) ... ok
+test_current_registry_uses_single_owner_without_deprecated_property (test_device_cleanup.DeviceCleanupTests.test_current_registry_uses_single_owner_without_deprecated_property) ... ok
+test_deselected_camera_eligible_after_new_config_load (test_device_cleanup.DeviceCleanupTests.test_deselected_camera_eligible_after_new_config_load) ... ok
+test_reconcile_wired_after_successful_entity_setup (test_device_cleanup.DeviceCleanupTests.test_reconcile_wired_after_successful_entity_setup) ... ok
+test_rediscover_prunes_orphans_and_ptz_entities (test_device_cleanup.DeviceCleanupTests.test_rediscover_prunes_orphans_and_ptz_entities) ... ok
+test_repeat_cleanup_is_idempotent (test_device_cleanup.DeviceCleanupTests.test_repeat_cleanup_is_idempotent) ... ok
+test_ui_delete_only_allows_old_orphan (test_device_cleanup.DeviceCleanupTests.test_ui_delete_only_allows_old_orphan) ... ok
+test_2k_pro_uses_the_consumer_model_name (test_ip029a.Ip029aTests.test_2k_pro_uses_the_consumer_model_name) ... ok
+test_hardware_verification_report_scope (test_ip029a.Ip029aTests.test_hardware_verification_report_scope) ... ok
+test_options_switch_hidden_for_promoted_ip029a (test_ip029a.Ip029aTests.test_options_switch_hidden_for_promoted_ip029a) ... ok
+test_profile_opt_in_defaults_off_and_persists_boolean (test_ip029a.Ip029aTests.test_profile_opt_in_defaults_off_and_persists_boolean) ... ok
+test_verified_models_and_one_opt_in_test_model (test_ip029a.Ip029aTests.test_verified_models_and_one_opt_in_test_model) ... ok
+test_verified_models_have_ptz_by_default (test_ip029a.Ip029aTests.test_verified_models_have_ptz_by_default) ... ok
+test_only_supported_button_entities_are_created (test_ipc020_horizontal_only.ButtonSetupTests.test_only_supported_button_entities_are_created) ... ok
+test_ipc020_only_left_right_when_both_test_options_enabled (test_ipc020_horizontal_only.DirectionPolicyTests.test_ipc020_only_left_right_when_both_test_options_enabled) ... ok
+test_ipc020_opt_in_required_and_saved_legacy_profiles_safe (test_ipc020_horizontal_only.DirectionPolicyTests.test_ipc020_opt_in_required_and_saved_legacy_profiles_safe) ... ok
+test_unknown_model_never_gets_controls (test_ipc020_horizontal_only.DirectionPolicyTests.test_unknown_model_never_gets_controls) ... ok
+test_verified_cs2_models_retain_all_four_buttons (test_ipc020_horizontal_only.DirectionPolicyTests.test_verified_cs2_models_retain_all_four_buttons) ... ok
+test_capability_list_exposed_without_sensitive_details (test_ipc020_horizontal_only.FrontendTests.test_capability_list_exposed_without_sensitive_details) ... ok
+test_popup_hides_unsupported_arrows_not_just_disables_them (test_ipc020_horizontal_only.FrontendTests.test_popup_hides_unsupported_arrows_not_just_disables_them) ... ok
+test_foreign_config_entry_registry_rows_are_protected (test_ipc020_horizontal_only.RegistryCleanupTests.test_foreign_config_entry_registry_rows_are_protected) ... ok
+test_only_orphaned_ipc020_up_down_deleted (test_ipc020_horizontal_only.RegistryCleanupTests.test_only_orphaned_ipc020_up_down_deleted) ... ok
+test_unselected_ipc020_is_not_purged_by_capability_cleanup (test_ipc020_horizontal_only.RegistryCleanupTests.test_unselected_ipc020_is_not_purged_by_capability_cleanup) ... ok
+test_protocol_rejects_tilt_without_writing_motor_command (test_ipc020_horizontal_only.SendGateTests.test_protocol_rejects_tilt_without_writing_motor_command) ... ok
+test_session_rejects_tilt_before_any_connection_work (test_ipc020_horizontal_only.SendGateTests.test_session_rejects_tilt_before_any_connection_work) ... ok
+test_cloud_rejection_is_sanitized (test_ipc020_probe.ProbeTests.test_cloud_rejection_is_sanitized) ... ok
+test_incomplete_and_missing_credentials (test_ipc020_probe.ProbeTests.test_incomplete_and_missing_credentials) ... ok
+test_integration_probe_only_after_negative_six_and_once (test_ipc020_probe.ProbeTests.test_integration_probe_only_after_negative_six_and_once) ... ok
+test_legacy_credentials_with_password (test_ipc020_probe.ProbeTests.test_legacy_credentials_with_password) ... ok
+test_legacy_credentials_with_signed_exchange (test_ipc020_probe.ProbeTests.test_legacy_credentials_with_signed_exchange) ... ok
+test_reject_other_models_before_network (test_ipc020_probe.ProbeTests.test_reject_other_models_before_network) ... ok
+test_pan_rechecks_video_readiness_after_acquiring_lock (test_ipc020_recovery.CameraRecoveryTests.test_pan_rechecks_video_readiness_after_acquiring_lock) ... ok
+test_previously_streamed_camera_cannot_pan_after_idle (test_ipc020_recovery.CameraRecoveryTests.test_previously_streamed_camera_cannot_pan_after_idle) ... ok
+test_recovers_from_stale_address_and_persists_verified_candidate (test_ipc020_recovery.CameraRecoveryTests.test_recovers_from_stale_address_and_persists_verified_candidate) ... ok
+test_static_camera_address_is_respected (test_ipc020_recovery.CameraRecoveryTests.test_static_camera_address_is_respected) ... ok
+test_426_does_not_start_a_second_refresh_while_one_is_in_flight (test_ipc020_recovery.TokenRefreshTests.test_426_does_not_start_a_second_refresh_while_one_is_in_flight) ... ok
+test_426_refresh_retries_after_a_temporary_failure (test_ipc020_recovery.TokenRefreshTests.test_426_refresh_retries_after_a_temporary_failure) ... ok
+test_426_refresh_verifies_new_session_on_standard_host (test_ipc020_recovery.TokenRefreshTests.test_426_refresh_verifies_new_session_on_standard_host) ... ok
+test_426_verification_failure_keeps_previous_credentials (test_ipc020_recovery.TokenRefreshTests.test_426_verification_failure_keeps_previous_credentials) ... ok
+test_426_with_upgrade_header_does_not_refresh (test_ipc020_recovery.TokenRefreshTests.test_426_with_upgrade_header_does_not_refresh) ... ok
+test_authenticated_post_rejects_redirect (test_ipc020_recovery.TokenRefreshTests.test_authenticated_post_rejects_redirect) ... ok
+test_parallel_provisioning_refreshes_expired_token_once (test_ipc020_recovery.TokenRefreshTests.test_parallel_provisioning_refreshes_expired_token_once) ... ok
+test_refresh_failure_preserves_the_current_account_record (test_ipc020_recovery.TokenRefreshTests.test_refresh_failure_preserves_the_current_account_record) ... ok
+test_diagnostics_include_only_sanitized_ptz_fields (test_ipc020_tutk_ptz_ack.MotorTransportTests.test_diagnostics_include_only_sanitized_ptz_fields) ... ok
+test_media_command_still_retries_and_accepts_ack (test_ipc020_tutk_ptz_ack.MotorTransportTests.test_media_command_still_retries_and_accepts_ack) ... ok
+test_motor_timeout_sends_exactly_one_datagram_and_cleans_state (test_ipc020_tutk_ptz_ack.MotorTransportTests.test_motor_timeout_sends_exactly_one_datagram_and_cleans_state) ... ok
+test_ptz_requires_matching_sequence_and_request_id (test_ipc020_tutk_ptz_ack.MotorTransportTests.test_ptz_requires_matching_sequence_and_request_id) ... ok
+test_recognized_response_count_does_not_claim_motor_success (test_ipc020_tutk_ptz_ack.MotorTransportTests.test_recognized_response_count_does_not_claim_motor_success) ... ok
+test_socket_failure_publishes_terminal_motor_status (test_ipc020_tutk_ptz_ack.MotorTransportTests.test_socket_failure_publishes_terminal_motor_status) ... ok
+test_v25_counter_ack_cannot_confirm_motor_write (test_ipc020_tutk_ptz_ack.MotorTransportTests.test_v25_counter_ack_cannot_confirm_motor_write) ... ok
+test_invalid_credentials_do_not_embed_secrets_in_errors (test_ipc020_tutk_transport.CloudCredentials.test_invalid_credentials_do_not_embed_secrets_in_errors) ... ok
+test_password_fallback_and_non_matching_model (test_ipc020_tutk_transport.CloudCredentials.test_password_fallback_and_non_matching_model) ... ok
+test_signed_key_fields (test_ipc020_tutk_transport.CloudCredentials.test_signed_key_fields) ... ok
+test_cloud_does_not_store_credentials_in_session_options (test_ipc020_tutk_transport.ProtocolPackets.test_cloud_does_not_store_credentials_in_session_options) ... ok
+test_diagnostics_only_safe_stage_values (test_ipc020_tutk_transport.ProtocolPackets.test_diagnostics_only_safe_stage_values) ... ok
+test_obfuscation_roundtrip_all_lengths (test_ipc020_tutk_transport.ProtocolPackets.test_obfuscation_roundtrip_all_lengths) ... ok
+test_options_exposed_only_on_ipc020 (test_ipc020_tutk_transport.ProtocolPackets.test_options_exposed_only_on_ipc020) ... ok
+test_packet_go2rtc_v1915_reference_vector (test_ipc020_tutk_transport.ProtocolPackets.test_packet_go2rtc_v1915_reference_vector) ... ok
+test_uid_message_does_not_embed_a_password (test_ipc020_tutk_transport.ProtocolPackets.test_uid_message_does_not_embed_a_password) ... ok
+test_media_start_sends_a1_sequence (test_ipc020_tutk_transport.TutkSession.test_media_start_sends_a1_sequence) ... ok
+test_ptz_requires_first_video_frame (test_ipc020_tutk_transport.TutkSession.test_ptz_requires_first_video_frame) ... ok
+test_read_video_accepts_annexb_and_skips_audio (test_ipc020_tutk_transport.TutkSession.test_read_video_accepts_annexb_and_skips_audio) ... ok
+test_udp_port_changes_only_during_matching_handshake (test_ipc020_tutk_transport.TutkSession.test_udp_port_changes_only_during_matching_handshake) ... ok
+test_video_timeout_has_safe_stage (test_ipc020_tutk_transport.TutkSession.test_video_timeout_has_safe_stage) ... ok
+test_cancelled_stopper_reaps_once_and_propagates_cancellation (test_media_recovery.EncoderCleanupTests.test_cancelled_stopper_reaps_once_and_propagates_cancellation) ... ok
+test_cs2_byte_budget_is_released_when_consumer_reads (test_media_recovery.MediaQueueTests.test_cs2_byte_budget_is_released_when_consumer_reads) ... ok
+test_tutk_byte_budget_counts_dropped_frames_and_resumes (test_media_recovery.MediaQueueTests.test_tutk_byte_budget_counts_dropped_frames_and_resumes) ... ok
+test_mpeg_ts_packets_reassemble_the_original_pes (test_media_recovery.MuxerTests.test_mpeg_ts_packets_reassemble_the_original_pes) ... ok
+test_reconnect_accepts_a_different_codec_with_new_parameter_sets (test_media_recovery.MuxerTests.test_reconnect_accepts_a_different_codec_with_new_parameter_sets) ... ok
+test_4k_and_default_snapshots_keep_their_existing_behavior (test_media_recovery.SnapshotTests.test_4k_and_default_snapshots_keep_their_existing_behavior) ... ok
+test_oversized_invalid_and_partial_size_requests (test_media_recovery.SnapshotTests.test_oversized_invalid_and_partial_size_requests) ... ok
+test_gap_recovers_across_wrap_and_drops_orphaned_fragment (test_media_recovery.TutkReorderTests.test_gap_recovers_across_wrap_and_drops_orphaned_fragment) ... ok
+test_short_reordering_and_duplicate_packets (test_media_recovery.TutkReorderTests.test_short_reordering_and_duplicate_packets) ... ok
+test_domain_version_and_links (test_packaging.HACSMetadataTests.test_domain_version_and_links) ... ok
+test_hacs_display_name (test_packaging.HACSMetadataTests.test_hacs_display_name) ... ok
+test_repository_structure (test_packaging.HACSMetadataTests.test_repository_structure) ... ok
+test_component_has_no_debug_log_calls (test_reviewer_fixes.ReviewerTests.test_component_has_no_debug_log_calls) ... ok
+test_license_and_test_evidence (test_reviewer_fixes.ReviewerTests.test_license_and_test_evidence) ... ok
+test_pan_tilt_allowlist_matches_verified_models (test_reviewer_fixes.ReviewerTests.test_pan_tilt_allowlist_matches_verified_models) ... ok
+test_translations (test_reviewer_fixes.ReviewerTests.test_translations) ... ok
+test_versions (test_reviewer_fixes.ReviewerTests.test_versions) ... ok
+
+----------------------------------------------------------------------
+Ran 81 tests in 4.333s
+
+OK
+
+=== NODE ===
+TAP version 13
+# Subtest: horizontal only / readiness / unavailable / full capability
+ok 1 - horizontal only / readiness / unavailable / full capability
+  ---
+  duration_ms: 3.157863
+  type: 'test'
+  ...
+# Subtest: one command, busy guard, no hidden or unsupported movement
+ok 2 - one command, busy guard, no hidden or unsupported movement
+  ---
+  duration_ms: 1.776024
+  type: 'test'
+  ...
+# Subtest: stale request must not change next camera; prefs isolated
+ok 3 - stale request must not change next camera; prefs isolated
+  ---
+  duration_ms: 0.918638
+  type: 'test'
+  ...
+1..3
+# tests 3
+# suites 0
+# pass 3
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 78.081427
+
+=== BROWSER ===
+PASS desktop below video
+PASS small portrait compact overlay
+PASS short landscape circular overlay
+PASS native controls reachable
+PASS command mapping, busy guard
+PASS error text escaped
+PASS horizontal only and live readiness
+PASS bounded drag without motor command
+PASS hide and restore
+PASS settings, forced modes, opacity and corner
+PASS per-camera preference isolation
+PASS stale async completion isolated
+PASS unavailable, invalid targets and cleanup
+PASS 30s inactivity timeout, state updates do not postpone it
+PASS native controls unaffected; mobile image tap reveals without motion
+PASS image interaction resets inactivity timer
+PASS timer suspended during movement, restarts after command completion
+PASS settings suspend timer and auto-hide can be disabled/re-enabled
+PASS manual hide and image restore
+PASS auto-hide suspended during drag, resumes after release
+PASS keyboard focus prevents auto-hide; blur restarts timeout
+PASS below-video mode auto-hide and image reveal
+PASS camera change resets timer; horizontal-only remains restricted
+PASS player replacement listener lifecycle
+PASS timer and listeners cleaned up on popup removal
+
+PASS Python compileall and Node syntax check
+PASS all original repository files retained (excluding macOS metadata); only five runtime files changed
+PASS MISS code matches PR #8 exactly; only C22 allowlist entry differs from uploaded base
+
+CHANGED FILES
+CHANGELOG.md
+README.md
+VALIDATION.md
+custom_components/xiaomi_camera_native/NOTICE
+custom_components/xiaomi_camera_native/const.py
+custom_components/xiaomi_camera_native/frontend/camera-controls.js
+custom_components/xiaomi_camera_native/manifest.json
+custom_components/xiaomi_camera_native/protocol/miss.py
+tests/test_ip029a.py
+tests/test_ipc020_frontend.js
+tests/test_packaging.py
+tests/test_reviewer_fixes.py
+tools/validate_package.py
+
+ADDED FILES
+RELEASE_NOTES_0.3.17b2.md
+docs/PTZ_HARDWARE_VERIFICATION_2026-11-29_060a02.md
+tests/ptz_browser_check.py
+
+Limitations: synthetic Chromium/Node and offline Python tests; no live HA, hardware, native mobile fullscreen, HACS or Hassfest verification.

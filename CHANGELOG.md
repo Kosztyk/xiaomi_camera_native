@@ -1,16 +1,24 @@
 # Changelog
 
-## Unreleased
+## 0.3.17 — IMILAB C22 support and adaptive camera controls
 
-- Enable left, right, up and down on the IMILAB C22 (`chuangmi.camera.060a02`) through the
-  Home Assistant device buttons and camera popup. A user confirmed physical
-  movement in all four directions over MISS/CS2 (`cs2+tcp`) with a Singapore
-  (`sg`) account on Home Assistant Core 2026.11.3, camera firmware
-  `5.1.7_0370`. [Hardware report](docs/PTZ_HARDWARE_VERIFICATION_2026-11-29_060a02.md)
-- Show **IMILAB C22** as the model name in Home Assistant.
-- Show the camera popup movement controls as a round D-pad (up, left, right
-  and down around a centre dot) instead of a single row of buttons. Behaviour
-  is unchanged: one press is one step, unsupported directions stay hidden.
+- Enable single-step pan and tilt for the IMILAB C22 (`chuangmi.camera.060a02`). Kravets1996 contributed the C22 support, its hardware report and the original round D-pad. [PR #8](https://github.com/Kosztyk/xiaomi_camera_native/pull/8)
+- Place the D-pad below the video or over the picture when space is limited. The floating controls support drag, corner presets and adjustable opacity. The opt-in `ipc020` controls show left and right when the live session is ready.
+- Collapse the controls after 30 seconds of inactivity. Tap the picture or the restore button to reveal them. The popup remembers display preferences for each camera in the current browser.
+- Attach the controls to an already-open native camera popup and restore their placement after fullscreen. [Release notes](RELEASE_NOTES_0.3.17.md)
+
+## 0.3.17b3 — private beta
+
+- Attach the D-pad to an already-open native camera dialog when the frontend module finishes loading.
+- Keep floating controls on an enlarged camera dialog inside Home Assistant's shadow DOM. Restore the selected layout when the player exits video-only fullscreen.
+- Show movement controls only when the camera supplies a valid button for at least one supported direction.
+
+## 0.3.17b2 — private beta
+
+- Add owner-verified IMILAB C22 (`chuangmi.camera.060a02`) four-direction PTZ and consumer model name from PR #8; [hardware evidence](docs/PTZ_HARDWARE_VERIFICATION_2026-11-29_060a02.md).
+- Adaptive circular D-pad with automatic overlay on constrained screens, manual layout selection, drag, opacity and browser-local positioning; compact horizontal-only ipc020 layout.
+- Auto-hide after 30 seconds of inactivity (configurable on/off); tap the picture or restore button to reveal. Do not interrupt movement, drag, settings or keyboard focus.
+- Preserve single-step motor commands and native streaming path. Private archive only; no GitHub release.
 
 ## 0.3.16 — Mi 360 Home Security Camera 2K Pro pan and tilt
 
