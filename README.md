@@ -6,7 +6,9 @@
 
 Xiaomi Camera Native streams compatible cameras to Home Assistant over the local network. It uses **MISS over CS2** on most supported cameras and offers opt-in **TUTK LAN streaming and horizontal pan** for the China-region IMILAB outdoor PTZ camera `chuangmi.camera.ipc020`. [ipc020 setup and hardware results](docs/IPC020.md)
 
-**New in 0.3.17** — The IMILAB C22 now has four movement buttons. Supported cameras get an adaptive D-pad in the Home Assistant popup. It hides after 30 seconds of inactivity. Tap the picture or the restore button to bring it back. [Release notes](RELEASE_NOTES_0.3.17.md)
+**New in 0.3.18** — A closed player or timed-out snapshot now releases its camera subscription even when video has stalled. Other open viewers can continue watching. [0.3.18 release notes](RELEASE_NOTES_0.3.18.md)
+
+Version 0.3.17 added four movement buttons for the IMILAB C22 and an adaptive D-pad for supported cameras. It hides after 30 seconds of inactivity. Tap the picture or the restore button to bring it back. [0.3.17 release notes](RELEASE_NOTES_0.3.17.md)
 
 Camera compatibility depends on model and firmware. The table below lists the hardware exercised in Home Assistant. [Validation details](VALIDATION.md)
 
@@ -261,7 +263,7 @@ Camera attributes include:
 | `ipc020` provisioning fails with code `-6` | Enable **Use TUTK LAN transport (ipc020)**. See the [ipc020 guide](docs/IPC020.md#troubleshooting) for the next diagnostic fields. |
 | Missing or poor-quality C200 video | Try HD or explicit Quality 3. |
 | C301 does not produce video | Start with Automatic camera quality. |
-| Snapshot returns HTTP 500 | Open live view, then check `connection_status`, `frames_received` and `last_snapshot_error`. If the camera is reconnecting, check the session log for a CS2 handshake timeout or a camera credential rejection. |
+| Snapshot returns HTTP 500 | Check `last_snapshot_error`. If it says the snapshot timed out, open live view and retry once `frames_received` advances. A successful snapshot clears the error. If the camera is reconnecting, check the session log for a CS2 handshake timeout or a camera credential rejection. |
 | H.264 conversion fails | Confirm FFmpeg includes `libx264`, or try Original output. |
 | High CPU usage | Lower the H.264 height, close unused live views, or use Original when your playback client supports it. |
 | Movement controls report an error | Check `last_ptz_error`, camera reachability and account authentication. |
@@ -297,7 +299,7 @@ python3 -m compileall -q custom_components
 node --test tests/test_ipc020_frontend.js
 ```
 
-The suite covers packaging, translations, device cleanup, stream recovery, and movement controls. With Playwright and Chromium installed, run `python3 tests/ptz_browser_check.py` to exercise popup layout, fullscreen, touch and auto-hide. GitHub Actions also runs HACS and Hassfest validation. [Test scope and hardware results](VALIDATION.md)
+The suite covers packaging, translations, device cleanup, stream recovery, and movement controls. Install `aiohttp` to include the loopback HTTP disconnect tests. With Playwright and Chromium installed, run `python3 tests/ptz_browser_check.py` to exercise popup layout, fullscreen, touch and auto-hide. GitHub Actions installs the HTTP test dependency and runs HACS and Hassfest. [Test scope and hardware results](VALIDATION.md)
 
 ## Credits and license
 

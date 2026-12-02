@@ -4,10 +4,10 @@ Repository: https://github.com/Kosztyk/xiaomi_camera_native
 
 ## Review fixes and hardware evidence
 
-In v0.3.17 English translations match `strings.json`, runtime and manifest
+In v0.3.18 English translations match `strings.json`, runtime and manifest
 versions agree, and the root and bundled MIT licenses preserve Kosztyk
 and Alexey Khit attribution. The six supported CS2 models have four movement
-directions by default, including the IMILAB C22. [Model and hardware evidence](VALIDATION.md#hardware-and-runtime-compatibility)
+directions by default, including the IMILAB C22. The manifest declares the camera category `security_safety.cameras`. [Model and hardware evidence](VALIDATION.md#hardware-and-runtime-compatibility)
 
 The [hardware report](docs/PTZ_HARDWARE_VERIFICATION_2026-10-24.md) links to
 the three public recordings already attached to the
@@ -31,7 +31,7 @@ Python checks** are successful. Address any findings before releasing.
 
 ## GitHub release
 
-The v0.3.17 release workflow publishes after the three validation jobs succeed on
+The v0.3.18 release workflow publishes after the three validation jobs succeed on
 `main` and the validated commit is still the branch head. The release includes
 an installable ZIP rooted at `custom_components/xiaomi_camera_native/`.
 HACS uses the tagged repository. Confirm that the tag points to the validated commit.

@@ -777,7 +777,11 @@ class LoopbackServer:
     async def start(self) -> None:
         app = web.Application()
         app.router.add_get("/{token}/{did}.ts", self._stream)
-        self._runner = web.AppRunner(app, access_log=None, shutdown_timeout=2)
+        # A player can close while the handler is still waiting for a frame.
+        # Cancel that handler so its subscription exits as soon as the peer leaves.
+        self._runner = web.AppRunner(
+            app, access_log=None, shutdown_timeout=2, handler_cancellation=True
+        )
         await self._runner.setup()
         site = web.TCPSite(self._runner, "127.0.0.1", 0)
         await site.start()

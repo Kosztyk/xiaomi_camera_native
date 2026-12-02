@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.18 — Release disconnected snapshot and live-view clients
+
+- Stop counting a closed snapshot or player as a viewer while the camera is waiting for its first or next frame. Other viewers keep their stream. The camera can enter its configured idle period when the last viewer leaves.
+- Add two HTTP regression tests covering disconnection during startup and between frames. Classify the integration under **Security & safety → Cameras** for discovery in Home Assistant. [Release notes](RELEASE_NOTES_0.3.18.md)
+
 ## 0.3.17 — IMILAB C22 support and adaptive camera controls
 
 - Enable single-step pan and tilt for the IMILAB C22 (`chuangmi.camera.060a02`). Kravets1996 contributed the C22 support, its hardware report and the original round D-pad. [PR #8](https://github.com/Kosztyk/xiaomi_camera_native/pull/8)

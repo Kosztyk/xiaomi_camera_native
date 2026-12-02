@@ -1,4 +1,4 @@
-name: Publish Xiaomi Camera Native v0.3.17
+name: Publish Xiaomi Camera Native v0.3.18
 on:
   workflow_run:
     workflows:
@@ -8,7 +8,7 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: publish-v0.3.17
+  group: publish-v0.3.18
   cancel-in-progress: false
 jobs:
   publish:
@@ -19,7 +19,7 @@ jobs:
       github.event.workflow_run.head_branch == 'main'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
       - name: Publish verified source once
@@ -32,7 +32,7 @@ jobs:
           CURRENT="$(git ls-remote origin refs/heads/main | cut -f1)"
           [[ "$CURRENT" == "$VALIDATED_SHA" ]] || exit 0
           VERSION="$(python -c 'import json; print(json.load(open("custom_components/xiaomi_camera_native/manifest.json"))["version"])')"
-          [[ "$VERSION" == "0.3.17" ]] || exit 0
+          [[ "$VERSION" == "0.3.18" ]] || exit 0
           ASSET="xiaomi_camera_native-v$VERSION-home-assistant.zip"
           RELEASE_JSON="$RUNNER_TEMP/release.json"
           if gh release view "v$VERSION" --json isDraft,isPrerelease,targetCommitish,assets > "$RELEASE_JSON" 2>/dev/null; then
@@ -65,5 +65,5 @@ jobs:
           gh release create "v$VERSION" "$RUNNER_TEMP/$ASSET" \
             --target "$VALIDATED_SHA" \
             --title "Xiaomi Camera Native v$VERSION" \
-            --notes-file RELEASE_NOTES_0.3.17.md \
+            --notes-file RELEASE_NOTES_0.3.18.md \
             --latest

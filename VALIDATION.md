@@ -2,6 +2,12 @@
 
 This document distinguishes packaging checks from functional hardware testing.
 
+## Release validation (0.3.18)
+
+Two HTTP tests reproduced an abandoned subscription on 0.3.17. One client disconnected before receiving its first frame while a second remained connected. Another disconnected during a gap in playback. Both tests pass on 0.3.18. They use the integration's loopback endpoint, real HTTP connections and a synthetic camera that lets the test decide when a frame arrives. [Regression tests](tests/test_loopback_disconnect.py)
+
+In a field check on 0.3.17b3, the C301 and Mi 360 Home Security Camera 2K returned a JPEG on the first attempt. A C200 returned HTTP 500 with a snapshot timeout, then returned a JPEG on retry. Version 0.3.18 addresses what happens after a client disconnects. Handshake failures and slow delivery of the first frame can still cause a snapshot timeout. [Snapshot troubleshooting](README.md#diagnostics-and-troubleshooting)
+
 ## Release validation (0.3.17)
 
 The stable release promotes the camera and popup implementation tested in `0.3.17b3`. The production package was checked with the Python regression suite, Node frontend tests and Chromium popup checks. The browser fixture exercises the 30-second timer, touch and keyboard restore, dragging, per-camera settings, late module loading, fullscreen, and horizontal-only controls. The historical beta report records six successful FFmpeg snapshots from generated video. [Beta test results](LOCAL_BETA_TEST_RESULTS.txt)
