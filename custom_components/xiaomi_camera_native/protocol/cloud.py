@@ -30,6 +30,8 @@ REGIONS = {
     "us": "United States",
 }
 ACCOUNT = "https://account.xiaomi.com"
+# Mi Home's camera service; the region prefix is added outside China.
+CAMERA_HOST = "business.smartcamera.api.io.mi.com"
 TIMEOUT = aiohttp.ClientTimeout(total=20)
 HTTP426_REFRESH_COOLDOWN = 60.0
 _HTTP426_REFRESH_RETRY_AT: dict[tuple[str, str], float] = {}
@@ -413,30 +415,72 @@ class XiaomiCloud:
         await self._finish_auth(str(result["location"]))
 
     async def request(self, path: str, params: dict[str, Any], *, retry: bool = True) -> Any:
+        result = await self._signed_call("POST", self.base_url, path, params, retry=retry)
+        return result.get("result")
+
+    @property
+    def camera_url(self) -> str:
+        prefix = "" if self.region == "cn" else f"{self.region}."
+        return f"https://{prefix}{CAMERA_HOST}"
+
+    async def camera_events(
+        self, device: CameraDevice, begin_ms: int, end_ms: int, limit: int = 1
+    ) -> list[dict[str, Any]]:
+        """Newest Mi Home motion alerts first, as the app's event list shows them."""
+        result = await self._signed_call(
+            "GET",
+            self.camera_url,
+            "/common/app/get/eventlist",
+            {
+                "did": device.did,
+                "model": device.model,
+                "doorBell": False,
+                "eventType": "Default",
+                "needMerge": True,
+                "sortType": "DESC",
+                "region": self.region.upper(),
+                "language": "en_US",
+                "beginTime": begin_ms,
+                "endTime": end_ms,
+                "limit": limit,
+            },
+        )
+        data = result.get("data")
+        events = data.get("thirdPartPlayUnits") if isinstance(data, dict) else None
+        return [event for event in events or () if isinstance(event, dict)]
+
+    async def _signed_call(
+        self, method: str, base: str, path: str, params: dict[str, Any], *, retry: bool = True
+    ) -> dict[str, Any]:
         async with self._refresh_lock:
             creds = self.credentials
         if not creds.service_token:
             raise AuthenticationError("Xiaomi account is not authenticated")
         body, signed = encrypt_cloud_request(
-            creds.security, path, json.dumps(params, separators=(",", ":"))
+            creds.security, path, json.dumps(params, separators=(",", ":")), method=method
         )
+        headers = {
+            "MIOT-ENCRYPT-ALGORITHM": "ENCRYPT-RC4",
+            "Accept-Encoding": "identity",
+            "X-XIAOMI-PROTOCAL-FLAG-CLI": "PROTOCAL-HTTP2",
+            "User-Agent": self._user_agent,
+        }
+        if method == "POST":
+            headers["Content-Type"] = "application/x-www-form-urlencoded"
+            send, payload = self.session.post, {"data": body}
+        else:
+            send, payload = self.session.get, {"params": body}
         try:
-            async with self.session.post(
-                self.base_url + path,
-                data=body,
+            async with send(
+                base + path,
+                **payload,
                 cookies={
                     "userId": creds.user_id,
                     "cUserId": creds.c_user_id,
                     "serviceToken": creds.service_token,
                     "yetAnotherServiceToken": creds.service_token,
                 },
-                headers={
-                    "MIOT-ENCRYPT-ALGORITHM": "ENCRYPT-RC4",
-                    "Accept-Encoding": "identity",
-                    "Content-Type": "application/x-www-form-urlencoded",
-                    "X-XIAOMI-PROTOCAL-FLAG-CLI": "PROTOCAL-HTTP2",
-                    "User-Agent": self._user_agent,
-                },
+                headers=headers,
                 timeout=TIMEOUT,
                 allow_redirects=False,
             ) as response:
@@ -471,14 +515,14 @@ class XiaomiCloud:
                         refreshed = XiaomiCloud(self.session, self.region)
                         await refreshed.login_with_token(creds.user_id, creds.pass_token)
                         self.credentials = refreshed.credentials
-                return await self.request(path, params, retry=False)
+                return await self._signed_call(method, base, path, params, retry=False)
             raise AuthenticationError("Xiaomi account needs to be authenticated again")
         if code != 0:
             raise CloudError(
                 f"Xiaomi cloud rejected the request (code {code if isinstance(code, int) else 'unknown'})",
                 code=code if isinstance(code, int) else None,
             )
-        return result.get("result")
+        return result
 
     async def devices(self) -> list[CameraDevice]:
         devices: dict[str, CameraDevice] = {}

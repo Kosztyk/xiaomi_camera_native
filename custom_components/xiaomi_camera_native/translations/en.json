@@ -135,6 +135,19 @@
       "tilt_down": {
         "name": "Tilt down"
       }
+    },
+    "binary_sensor": {
+      "motion": {
+        "name": "Motion"
+      },
+      "person": {
+        "name": "Person"
+      }
+    },
+    "sensor": {
+      "last_alert": {
+        "name": "Last alert"
+      }
     }
   }
 }

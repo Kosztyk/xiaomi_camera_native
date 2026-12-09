@@ -142,7 +142,7 @@ def load_cloud():
     aiohttp.ClientError = OSError
     crypto = ModuleType(f"{package.__name__}.crypto")
     crypto.b64 = lambda payload: base64.b64encode(payload).decode("ascii")
-    crypto.encrypt_cloud_request = lambda *_: ({}, b"")
+    crypto.encrypt_cloud_request = lambda *_, **__: ({}, b"")
     crypto.rc4_drop1024 = lambda _key, payload: payload
     crypto.generate_keypair = lambda: (bytes(32), bytes(32))
     with patch.dict(sys.modules, {

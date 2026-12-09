@@ -17,13 +17,14 @@ from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_create_clientsession
 
 from .const import CONF_DEVICES, CONF_PROFILES, CONF_REGION, DOMAIN
+from .detection import DetectionCoordinator
 from .frontend import async_register_frontend
 from .protocol.address import CameraAddressResolver, router_addresses
 from .protocol.cloud import CameraDevice, XiaomiCloud
 from .protocol.errors import AuthenticationError, CloudError
 from .protocol.session import CameraSession, LoopbackServer, StreamOptions
 
-PLATFORMS = [Platform.CAMERA, Platform.BUTTON]
+PLATFORMS = [Platform.CAMERA, Platform.BUTTON, Platform.BINARY_SENSOR, Platform.SENSOR]
 _LOGGER = logging.getLogger(__name__)
 
 
@@ -34,6 +35,7 @@ class RuntimeData:
     sessions: dict[str, CameraSession]
     entry_data: dict[str, Any]
     entry_options: dict[str, Any]
+    detection: DetectionCoordinator
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -111,7 +113,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     try:
         await server.start()
         await async_register_frontend(hass)
-        entry.runtime_data = RuntimeData(cloud, server, sessions, known_data, known_options)
+        detection = DetectionCoordinator(
+            hass, entry, cloud, [session.device for session in sessions.values()]
+        )
+        # Alerts are optional: a failed first read must not block the video.
+        await detection.async_refresh()
+        entry.runtime_data = RuntimeData(
+            cloud, server, sessions, known_data, known_options, detection
+        )
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
         # Only reconcile stale registry devices after the new platforms load.
         # A camera deselected in Rediscover must not leave an empty device.
