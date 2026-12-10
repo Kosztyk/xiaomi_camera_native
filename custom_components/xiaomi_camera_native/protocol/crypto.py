@@ -116,8 +116,10 @@ def make_nonce() -> bytes:
     return os.urandom(8) + struct.pack(">I", int(time.time()) // 60)
 
 
-def cloud_signature(path: str, values: dict[str, str], signed_nonce: bytes) -> str:
-    parts = ["POST", path, f"data={values['data']}"]
+def cloud_signature(
+    path: str, values: dict[str, str], signed_nonce: bytes, method: str = "POST"
+) -> str:
+    parts = [method, path, f"data={values['data']}"]
     if "rc4_hash__" in values:
         parts.append(f"rc4_hash__={values['rc4_hash__']}")
     parts.append(b64(signed_nonce))
@@ -125,13 +127,13 @@ def cloud_signature(path: str, values: dict[str, str], signed_nonce: bytes) -> s
 
 
 def encrypt_cloud_request(
-    security: bytes, path: str, data: str, nonce: bytes | None = None
+    security: bytes, path: str, data: str, nonce: bytes | None = None, method: str = "POST"
 ) -> tuple[dict[str, str], bytes]:
     nonce = make_nonce() if nonce is None else nonce
     signed = hashlib.sha256(security + nonce).digest()
     values = {"data": data}
-    values["rc4_hash__"] = cloud_signature(path, values, signed)
+    values["rc4_hash__"] = cloud_signature(path, values, signed, method)
     values = {k: b64(rc4_drop1024(signed, v.encode())) for k, v in values.items()}
-    values["signature"] = cloud_signature(path, values, signed)
+    values["signature"] = cloud_signature(path, values, signed, method)
     values["_nonce"] = b64(nonce)
     return values, signed

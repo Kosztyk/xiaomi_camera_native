@@ -22,6 +22,7 @@ Camera compatibility depends on model and firmware. The table below lists the ha
 - A normal Home Assistant stream source for live view and snapshots.
 - Single-step movement in four directions on verified CS2 cameras and optional **left/right** on `ipc020`.
 - Adaptive circular movement controls below the video or floating over it on constrained displays; configurable opacity, drag positioning and 30-second auto-hide with tap-to-reveal.
+- **Motion** and **Person** sensors and a **Last alert** time from the camera's Mi Home alerts.
 - One shared video connection and, when required, one encoder per camera.
 - On-demand streaming, idle disconnection, bounded reconnection attempts and credential-safe diagnostics.
 
@@ -270,6 +271,15 @@ Camera attributes include:
 
 When reporting an issue, include the camera model, firmware, Home Assistant version, integration version, chosen transport/output mode, and relevant sanitized logs or integration diagnostics.
 
+## Motion and person alerts
+
+Each camera gets **Motion** and **Person** binary sensors and a **Last alert** timestamp sensor (its `event_type` attribute holds Xiaomi's event type, such as `ObjectMotion:PeopleMotion`). They read the alert list that the Mi Home app shows, from Xiaomi's cloud, every 30 seconds:
+
+- Turn on motion detection for the camera in the Mi Home app. Its alert interval limits how often a new alert can arrive; set it to the lowest value for the quickest updates.
+- A sensor turns on when a new alert appears and off about 90 seconds later. Alerts reach the cloud after a short delay, so expect them seconds to a minute after the event.
+- Alerts that already existed when Home Assistant started do not turn the sensors on.
+- If the cloud cannot be reached, the sensors keep their last state; the video is not affected.
+
 ## Privacy and credentials
 
 - Video travels from the camera to Home Assistant over the LAN; this integration does not proxy it through a go2rtc server.
@@ -282,7 +292,7 @@ When reporting an issue, include the camera model, firmware, Home Assistant vers
 
 - No audio or two-way talk.
 - No zoom, continuous PTZ, presets, calibration or position feedback.
-- No SD-card playback or camera motion-event entities.
+- No SD-card playback. Motion alerts come from the cloud, not directly from the camera.
 - No hardware transcoding or independent WebRTC server.
 - TUTK support is limited to direct LAN access for `chuangmi.camera.ipc020`. Other supported cameras use MISS/CS2.
 - Cloud access remains necessary for connection provisioning.
