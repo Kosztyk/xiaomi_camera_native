@@ -3,15 +3,16 @@
 import ast
 import asyncio
 import base64
-from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 import hashlib
 import json
-import logging
-from types import SimpleNamespace
+from importlib import import_module
+import sys
+from types import ModuleType, SimpleNamespace
+from unittest.mock import AsyncMock, Mock, patch
 import unittest
 
-from test_ipc020_horizontal_only import COMP, isolated_code
+from test_ipc020_horizontal_only import COMP
 
 
 def rc4_drop1024(key: bytes, data: bytes) -> bytes:
@@ -93,119 +94,269 @@ class SigningTests(unittest.TestCase):
         self.assertEqual(values, miot_params("POST", path, self.data, self.security, self.nonce))
 
 
-def _detection():
-    return module_parts(
-        "detection.py",
-        {"HOLD", "LOOKBACK", "PERSON_TAGS", "CameraEvent", "parse_event", "is_active"},
-        {"dataclass": dataclass, "datetime": datetime, "timedelta": timedelta,
-         "timezone": timezone},
-    )
+class UpdateFailed(Exception):
+    pass
 
 
-class EventTests(unittest.TestCase):
-    def setUp(self):
-        self.d = _detection()
-        self.now = datetime(2026, 12, 9, 12, 0, tzinfo=timezone.utc)
+class FakeCoordinator:
+    """Only mimic HA's success flag, data commit and entry shutdown registration."""
 
-    def event(self, kind, seconds_ago=0):
-        created = self.now - timedelta(seconds=seconds_ago)
-        return self.d["parse_event"](
-            {"createTime": int(created.timestamp() * 1000), "eventType": kind}, self.now
-        )
+    __class_getitem__ = classmethod(lambda cls, _: cls)
 
-    def test_person_types(self):
-        self.assertTrue(self.event("ObjectMotion:PeopleMotion").person)
-        self.assertTrue(self.event("Face").person)
-        self.assertFalse(self.event("ObjectMotion").person)
-        self.assertFalse(self.event("Default").person)
+    def __init__(self, hass, logger, *, config_entry, name, update_interval):
+        self.hass = hass
+        self.update_interval = update_interval
+        self.last_update_success = True
+        self.data = None
+        self.async_update_listeners = Mock()
+        config_entry.async_on_unload(self.async_shutdown)
 
-    def test_bad_event_ignored(self):
-        self.assertIsNone(self.d["parse_event"]({"eventType": "ObjectMotion"}, self.now))
-        self.assertIsNone(self.d["parse_event"]({"createTime": "x"}, self.now))
+    async def async_refresh(self):
+        try:
+            self.data = await self._async_update_data()
+        except UpdateFailed:
+            self.last_update_success = False
+        else:
+            self.last_update_success = True
 
-    def test_sensors_hold_then_clear(self):
-        active = self.d["is_active"]
-        motion = self.event("ObjectMotion")
-        self.assertTrue(active(motion, self.now))
-        self.assertFalse(active(motion, self.now, person=True))
-        self.assertFalse(active(motion, self.now + self.d["HOLD"]))
-        self.assertTrue(active(self.event("PeopleMotion"), self.now, person=True))
-        self.assertFalse(active(None, self.now))
+    async def async_shutdown(self):
+        pass
+
+
+def load_detection(clock):
+    package = ModuleType("_test_alerts")
+    package.__path__ = [str(COMP)]
+    protocol = ModuleType("_test_alerts.protocol")
+    protocol.__path__ = [str(COMP / "protocol")]
+    with patch.dict(sys.modules, {
+        package.__name__: package,
+        protocol.__name__: protocol,
+        "_test_alerts.const": SimpleNamespace(DOMAIN="xiaomi_camera_native"),
+        "_test_alerts.protocol.cloud": SimpleNamespace(CameraDevice=object, XiaomiCloud=object),
+        "homeassistant.config_entries": SimpleNamespace(ConfigEntry=object),
+        "homeassistant.core": SimpleNamespace(HomeAssistant=object),
+        "homeassistant.util": SimpleNamespace(dt=SimpleNamespace(utcnow=clock)),
+        "homeassistant.helpers.update_coordinator": SimpleNamespace(
+            DataUpdateCoordinator=FakeCoordinator, UpdateFailed=UpdateFailed,
+        ),
+    }):
+        return import_module("_test_alerts.detection")
 
 
 class CoordinatorTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
-        d = _detection()
-        self.d = d
         self.now = datetime(2026, 12, 9, 12, 0, tzinfo=timezone.utc)
+        self.d = load_detection(lambda: self.now)
+        self.timers = []
+        self.saved = Mock()
+        self.a = self.camera("a")
 
-        class XiaomiError(Exception):
-            pass
+    def later(self, delay, callback, key):
+        self.assertEqual(delay, 90)
+        handle = SimpleNamespace(cancel=Mock(), fire=lambda: callback(key), key=key)
+        self.timers.append(handle)
+        return handle
 
-        class UpdateFailed(Exception):
-            pass
-
-        self.XiaomiError, self.UpdateFailed = XiaomiError, UpdateFailed
-        Policy = isolated_code(
-            "detection.py", "DetectionCoordinator", ("_async_update_data",),
-            {**d, "dt_util": SimpleNamespace(utcnow=lambda: self.now),
-             "XiaomiError": XiaomiError, "UpdateFailed": UpdateFailed,
-             "_LOGGER": logging.getLogger("test")},
+    def camera(self, name):
+        return self.d.DetectionCoordinator(
+            SimpleNamespace(loop=SimpleNamespace(call_later=self.later)),
+            SimpleNamespace(async_on_unload=self.addAsyncCleanup),
+            SimpleNamespace(camera_events=AsyncMock()),
+            SimpleNamespace(name=name), 30, self.saved,
         )
-        self.replies = {}
-        outer = self
 
-        class Cloud:
-            async def camera_events(self, device, begin, end, limit=1):
-                reply = outer.replies[device.did]
-                if isinstance(reply, Exception):
-                    raise reply
-                return reply
+    def raw(self, age=0, kind="ObjectMotion"):
+        when = self.now - timedelta(seconds=age)
+        return {"createTime": int(when.timestamp() * 1000), "eventType": kind}
 
-        self.coordinator = Policy()
-        self.coordinator.cloud = Cloud()
-        self.coordinator.devices = [SimpleNamespace(did="a", name="Hall"),
-                                    SimpleNamespace(did="b", name="Door")]
-        self.coordinator.data = None
-
-    def raw(self, minutes_ago, kind="ObjectMotion"):
-        created = self.now - timedelta(minutes=minutes_ago)
-        return [{"createTime": int(created.timestamp() * 1000), "eventType": kind}]
-
-    async def poll(self):
-        self.coordinator.data = await self.coordinator._async_update_data()
-        return self.coordinator.data
-
-    async def test_old_alert_at_start_up_stays_off(self):
-        self.replies = {"a": self.raw(10), "b": []}
-        data = await self.poll()
-        self.assertFalse(self.d["is_active"](data["a"], self.now))
-        self.assertIsNone(data["b"])
-
-    async def test_new_alert_turns_on_and_repeat_keeps_first_seen(self):
-        self.replies = {"a": self.raw(10), "b": []}
-        await self.poll()
+    async def poll(self, *rows, camera=None, error=None):
+        camera = camera or self.a
+        camera._cloud.camera_events.return_value = rows
+        camera._cloud.camera_events.side_effect = error
+        await camera.async_refresh()
         self.now += timedelta(seconds=30)
-        self.replies["a"] = self.raw(0, "ObjectMotion:PeopleMotion")
-        data = await self.poll()
-        self.assertTrue(self.d["is_active"](data["a"], self.now, person=True))
-        seen = data["a"].seen
-        self.now += timedelta(seconds=120)
-        data = await self.poll()
-        self.assertEqual(data["a"].seen, seen)
-        self.assertFalse(self.d["is_active"](data["a"], self.now))
+        return camera.data
 
-    async def test_one_camera_failing_keeps_its_last_alert(self):
-        self.replies = {"a": self.raw(10), "b": self.raw(5)}
-        first = await self.poll()
-        self.replies["b"] = self.XiaomiError("offline")
-        data = await self.poll()
-        self.assertEqual(data["b"], first["b"])
+    def active(self, motion, person, camera=None):
+        camera = camera or self.a
+        self.assertEqual(camera.is_active("motion"), motion)
+        self.assertEqual(camera.is_active("person"), person)
 
-    async def test_all_cameras_failing_marks_update_failed(self):
-        self.replies = {"a": self.XiaomiError("x"), "b": self.XiaomiError("y")}
-        with self.assertRaises(self.UpdateFailed):
-            await self.poll()
+    async def test_recent_startup_alert_only_sets_timestamp(self):
+        self.assertFalse(self.a.ready)
+        event = await self.poll(self.raw(5, "ObjectMotion:PeopleMotion"))
+        self.assertTrue(self.a.ready)
+        self.assertTrue(event.person)
+        self.active(False, False)
+        await self.poll(self.raw(35, "Face"))
+        self.active(False, False)
+
+    async def test_empty_baseline_blocks_delayed_history(self):
+        self.assertIsNone(await self.poll())
+        await self.poll(self.raw(35, "Face"))
+        self.active(False, False)
+
+    async def test_other_alerts_update_last_without_false_motion_or_person(self):
+        await self.poll()
+        for kind in ("Sound", "BabyCry", "SurfaceNoise", "NoPeople", "NoMotion"):
+            latest = await self.poll(self.raw(kind=kind))
+            self.assertEqual(latest.types, (kind,))
+            self.assertFalse(latest.person)
+            self.active(False, False)
+        self.assertIsNone(self.d.parse_event(self.raw(kind=":\t:\n")))
+
+    async def test_non_motion_can_gain_motion_then_person_once(self):
+        await self.poll()
+        raw = self.raw(kind="Sound")
+        await self.poll(raw)
+        self.active(False, False)
+        enriched = dict(raw, eventType=" Sound : objectmotion : Sound ")
+        self.assertEqual((await self.poll(enriched)).types, ("Sound", "objectmotion"))
+        self.active(True, False)
+        await self.poll(dict(raw, eventType="PEOPLEMOTION"))
+        self.active(True, True)
+        self.assertEqual([t.key for t in self.timers], ["motion", "person"])
+
+    async def test_late_upload_in_current_batch_fires_once_without_regressing_latest(self):
+        await self.poll()
+        newest = self.raw()
+        latest = await self.poll(newest)
+        late = self.raw(45, "PeopleMotion")
+        self.assertEqual(await self.poll(newest, late), latest)
+        self.active(True, True)
+        for timer in self.timers:
+            timer.fire()
+        self.assertEqual(await self.poll(late, newest), latest)
+        self.active(False, False)
+
+    async def test_clock_rollback_cannot_replay_discarded_rows(self):
+        await self.poll()
+        old = self.raw(kind="Face")
+        await self.poll(old)
+        for timer in self.timers:
+            timer.fire()
+        self.now += timedelta(minutes=5)
+        await self.poll(old)
+        self.now -= timedelta(minutes=5)
+        await self.poll(old)
+        self.active(False, False)
+
+    async def test_first_success_after_partial_failure_is_per_camera(self):
+        b = self.camera("b")
+        await self.poll()
+        await self.poll(camera=b, error=self.d.XiaomiError("offline"))
+        self.assertTrue(self.a.ready)
+        self.assertFalse(b.ready)
+        await self.poll(self.raw(6 * 3600, "Face"), camera=b)
+        self.assertTrue(b.ready)
+        self.active(False, False, b)
+        await self.poll(self.raw())
+        self.active(True, False)
+
+    async def test_person_between_polls_and_independent_expiration(self):
+        await self.poll()
+        latest = await self.poll(self.raw(), self.raw(15, "Face"))
+        self.assertFalse(latest.person)
+        self.active(True, True)
+        person = next(t for t in self.timers if t.key == "person")
+        await self.poll(self.raw())
+        self.active(True, True)
+        person.cancel.assert_not_called()
+        person.fire()
+        self.active(True, False)
+        self.timers[-1].fire()
+        self.active(False, False)
+        self.assertEqual(self.a.async_update_listeners.call_count, 2)
+
+    async def test_same_time_tag_upgrade_only_pulses_person_once(self):
+        await self.poll()
+        raw = self.raw()
+        await self.poll(raw)
+        self.active(True, False)
+        upgrade = dict(raw, eventType="ObjectMotion:PeopleMotion")
+        enriched = await self.poll(upgrade, raw)
+        self.assertEqual(enriched.types, ("ObjectMotion", "PeopleMotion"))
+        self.active(True, True)
+        self.assertEqual(len(self.timers), 2)
+        for timer in self.timers:
+            timer.fire()
+        await self.poll(raw, upgrade)
+        self.active(False, False)
+
+    async def test_older_history_does_not_replace_or_retrigger_latest(self):
+        await self.poll()
+        latest = await self.poll(self.raw())
+        self.timers[-1].fire()
+        self.assertEqual(await self.poll(self.raw(35, "Face")), latest)
+        self.active(False, False)
+
+    async def test_tag_upgrade_after_a_newer_event(self):
+        await self.poll()
+        first = self.raw()
+        await self.poll(first)
+        latest = await self.poll(self.raw())
+        self.assertEqual(await self.poll(dict(first, eventType="Face")), latest)
+        self.active(True, True)
+
+    async def test_outage_backoff_recovery_and_stale_history(self):
+        await self.poll()
+        await self.poll(self.raw())
+        for seconds in (60, 120, 240, 480, 900, 900):
+            await self.poll(error=self.d.XiaomiError("unavailable"))
+            self.assertFalse(self.a.ready)
+            self.assertEqual(self.a.update_interval.total_seconds(), seconds)
+        self.assertTrue(self.timers[-1].cancel.called)
+        self.now += timedelta(hours=8)
+        await self.poll(self.raw(3600, "Face"))
+        self.assertTrue(self.a.ready)
+        self.assertEqual(self.a.update_interval.total_seconds(), 30)
+        self.active(False, False)
+        self.assertEqual(self.saved.call_count, 9)
+
+    async def test_malformed_and_future_rows(self):
+        await self.poll()
+        invalid = [{"createTime": "x"}, {}, self.raw(-3600), self.raw(kind=None)]
+        await self.poll(*invalid)
+        self.assertFalse(self.a.ready)
+        await self.poll(*invalid, self.raw())
+        self.assertTrue(self.a.ready)
+        self.active(True, False)
+
+    async def test_timer_expires_while_network_read_is_stalled(self):
+        await self.poll()
+        await self.poll(self.raw())
+        gate = asyncio.Event()
+        started = asyncio.Event()
+
+        async def stalled(*args):
+            started.set()
+            await gate.wait()
+            return []
+
+        self.a._cloud.camera_events.side_effect = stalled
+        task = asyncio.create_task(self.a.async_refresh())
+        await asyncio.wait_for(started.wait(), 1)
+        self.timers[-1].fire()
+        self.active(False, False)
+        self.a.async_update_listeners.assert_called_once()
+        gate.set()
+        await task
+
+    async def test_shutdown_cancels_both_timers_and_ignores_late_completion(self):
+        await self.poll()
+        await self.poll(self.raw(kind="Face"))
+        self.assertEqual(len(self.timers), 2)
+
+        async def closing(*args):
+            await self.a.async_shutdown()
+            return [self.raw(kind="Face")]
+
+        await self.poll(error=closing)
+        self.active(False, False)
+        self.assertEqual(len(self.timers), 2)
+        for timer in self.timers:
+            timer.cancel.assert_called_once()
+        self.assertEqual(self.saved.call_count, 2)
 
 
 if __name__ == "__main__":

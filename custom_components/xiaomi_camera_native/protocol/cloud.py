@@ -10,6 +10,7 @@ import asyncio
 import base64
 import hashlib
 import json
+import re
 import secrets
 from dataclasses import dataclass
 from time import monotonic
@@ -19,7 +20,13 @@ from urllib.parse import urljoin, urlsplit
 import aiohttp
 
 from .crypto import b64, encrypt_cloud_request, generate_keypair, rc4_drop1024
-from .errors import AuthenticationError, CloudError, CloudHTTP426, LoginChallenge, ProtocolError
+from .errors import (
+    AuthenticationError,
+    CloudError,
+    CloudHTTP426,
+    LoginChallenge,
+    ProtocolError,
+)
 
 REGIONS = {
     "cn": "China",
@@ -33,8 +40,42 @@ ACCOUNT = "https://account.xiaomi.com"
 # Mi Home's camera service; the region prefix is added outside China.
 CAMERA_HOST = "business.smartcamera.api.io.mi.com"
 TIMEOUT = aiohttp.ClientTimeout(total=20)
+MAX_LOGIN_BYTES = 1024 * 1024
+MAX_CLOUD_BYTES = 8 * 1024 * 1024
+ALERT_AUTH_COOLDOWN = 300.0
 HTTP426_REFRESH_COOLDOWN = 60.0
 _HTTP426_REFRESH_RETRY_AT: dict[tuple[str, str], float] = {}
+
+
+async def _read_limited(response: aiohttp.ClientResponse, limit: int) -> bytes:
+    """Bound decoded bodies even when Content-Length is absent or misleading."""
+    data = bytearray()
+    while chunk := await response.content.read(min(65536, limit + 1 - len(data))):
+        data.extend(chunk)
+        if len(data) > limit:
+            raise CloudError("Xiaomi response exceeds size limit")
+    return bytes(data)
+
+
+def _login_url(location: str, *, base: str = "", account_only: bool = True) -> str:
+    """Validate the entire HTTPS authority before using a server-provided URL."""
+    try:
+        if not location or any(ord(char) < 32 for char in location):
+            raise ValueError
+        url = urljoin(base, location) if base else location
+        parsed = urlsplit(url)
+        host = parsed.hostname or ""
+        if (
+            parsed.scheme != "https"
+            or parsed.netloc.lower() not in (host, host + ":443")
+            or not re.fullmatch(r"(?:[a-z0-9-]+[.])*(?:xiaomi|mi)[.]com", host)
+            or (account_only and host != "account.xiaomi.com")
+        ):
+            raise ValueError
+    except ValueError:
+        # Never include the rejected address, which can carry login tickets.
+        raise AuthenticationError("Unexpected Xiaomi login address") from None
+    return url
 
 
 @dataclass(repr=False)
@@ -120,6 +161,8 @@ class XiaomiCloud:
         self.region = region
         self.credentials = Credentials()
         self._refresh_lock = asyncio.Lock()
+        self._alert_auth_lock = asyncio.Lock()
+        self._alert_auth_retry_at = 0.0
         self._auth: dict[str, str] = {}
         # Mi Home-compatible client identity for the legacy xiaomiio API.
         self._user_agent = (
@@ -154,27 +197,27 @@ class XiaomiCloud:
             ) as response:
                 if response.status != 200:
                     raise CloudError("Xiaomi login service is unavailable")
-                body = await response.read()
+                body = await _read_limited(response, MAX_LOGIN_BYTES)
                 received = {name: value.value for name, value in response.cookies.items()}
                 if not image:
                     self._take_login_response(response)
-        except (aiohttp.ClientError, TimeoutError):
+        except (aiohttp.ClientError, TimeoutError, ValueError):
             raise CloudError("Cannot connect to Xiaomi login service") from None
         if image:
-            if len(body) > 1024 * 1024:
-                raise CloudError("Xiaomi CAPTCHA image is too large")
             return body, received
         if not body.startswith(b"&&&START&&&"):
             raise CloudError("Unexpected Xiaomi login response")
         try:
             decoded = json.loads(body[11:])
-            if not isinstance(decoded, dict):
-                raise ValueError
-            return decoded, received
-        except (ValueError, UnicodeError):
+        except (ValueError, RecursionError):
             raise CloudError("Invalid Xiaomi login response") from None
+        if not isinstance(decoded, dict):
+            raise CloudError("Invalid Xiaomi login response")
+        return decoded, received
 
     async def login(self, username: str, password: str) -> None:
+        # The setup flow can retry a different account on the same client.
+        self.credentials = Credentials()
         self._auth = {"username": username, "password": password}
         await self._password_login()
 
@@ -243,13 +286,11 @@ class XiaomiCloud:
         if extra:
             try:
                 self._take_login_fields(json.loads(extra))
-            except (ValueError, TypeError):
+            except (ValueError, TypeError, RecursionError):
                 raise AuthenticationError("Invalid Xiaomi authentication headers") from None
 
     async def _captcha(self, path: str) -> None:
-        url = urljoin(ACCOUNT, path)
-        if urlsplit(url).hostname != "account.xiaomi.com":
-            raise CloudError("Unexpected Xiaomi CAPTCHA address")
+        url = _login_url(path, base=ACCOUNT)
         image, cookies = await self._login_request("GET", url, image=True)
         self._auth["ick"] = cookies.get("ick", "")
         raise LoginChallenge("captcha", image="data:image/jpeg;base64," + b64(image))
@@ -265,8 +306,7 @@ class XiaomiCloud:
 
     async def _start_verification(self, notification_url: str) -> None:
         url = notification_url.replace("/fe/service/identity/authStart", "/identity/list", 1)
-        if urlsplit(url).hostname != "account.xiaomi.com":
-            raise AuthenticationError("Unsupported Xiaomi account verification")
+        url = _login_url(url)
         result, cookies = await self._login_request("GET", url)
         flag = str(result.get("flag", ""))
         if flag not in {"4", "8"} or not cookies.get("identity_session"):
@@ -327,26 +367,24 @@ class XiaomiCloud:
         self._auth.clear()
 
     async def _finish_auth(self, location: str) -> None:
+        location = _login_url(location, account_only=False)
         for _ in range(10):
-            parsed = urlsplit(location)
-            hostname = parsed.hostname or ""
-            if parsed.scheme != "https" or not any(
-                hostname == domain or hostname.endswith("." + domain)
-                for domain in ("xiaomi.com", "mi.com")
-            ):
-                raise AuthenticationError("Unexpected Xiaomi login redirect")
             try:
                 async with self.session.get(
                     location, timeout=TIMEOUT, allow_redirects=False
                 ) as response:
                     self._take_login_response(response)
                     if response.status in (301, 302, 303, 307, 308):
-                        location = urljoin(location, response.headers.get("Location", ""))
+                        location = _login_url(
+                            response.headers.get("Location", ""),
+                            base=location,
+                            account_only=False,
+                        )
                         continue
                     if response.status != 200:
                         raise AuthenticationError("Xiaomi authentication callback failed")
                     break
-            except (aiohttp.ClientError, TimeoutError):
+            except (aiohttp.ClientError, TimeoutError, ValueError):
                 raise CloudError("Cannot finish Xiaomi authentication") from None
         else:
             raise AuthenticationError("Too many Xiaomi login redirects")
@@ -402,6 +440,7 @@ class XiaomiCloud:
 
     async def login_with_token(self, user_id: str, pass_token: str) -> None:
         # A refresh must not mix an old serviceToken/key with new credentials.
+        self._auth.clear()
         self.credentials = Credentials(user_id=user_id.strip(), pass_token=pass_token.strip())
         result, _ = await self._login_request(
             "GET",
@@ -413,6 +452,9 @@ class XiaomiCloud:
             raise AuthenticationError("Xiaomi account credential expired; sign in again")
         self._take_login_fields(result)
         await self._finish_auth(str(result["location"]))
+        if self.credentials.user_id != user_id.strip():
+            self.credentials = Credentials()
+            raise AuthenticationError("Xiaomi returned a different account")
 
     async def request(self, path: str, params: dict[str, Any], *, retry: bool = True) -> Any:
         result = await self._signed_call("POST", self.base_url, path, params, retry=retry)
@@ -424,7 +466,7 @@ class XiaomiCloud:
         return f"https://{prefix}{CAMERA_HOST}"
 
     async def camera_events(
-        self, device: CameraDevice, begin_ms: int, end_ms: int, limit: int = 1
+        self, device: CameraDevice, begin_ms: int, end_ms: int, limit: int = 20
     ) -> list[dict[str, Any]]:
         """Newest Mi Home motion alerts first, as the app's event list shows them."""
         result = await self._signed_call(
@@ -447,7 +489,38 @@ class XiaomiCloud:
         )
         data = result.get("data")
         events = data.get("thirdPartPlayUnits") if isinstance(data, dict) else None
-        return [event for event in events or () if isinstance(event, dict)]
+        if not isinstance(events, list):
+            raise CloudError("Unexpected Xiaomi camera alert list")
+        valid = [event for event in events if isinstance(event, dict)]
+        if events and not valid:
+            raise CloudError("Invalid Xiaomi camera alerts")
+        return valid
+
+    async def _refresh_if_current(self, creds: Credentials) -> None:
+        async with self._refresh_lock:
+            if self.credentials is creds:
+                # Keep the current credentials readable until login completes.
+                refreshed = XiaomiCloud(self.session, self.region)
+                await refreshed.login_with_token(creds.user_id, creds.pass_token)
+                self.credentials = refreshed.credentials
+
+    async def _check_alert_auth(self, creds: Credentials) -> None:
+        """Only rotate shared credentials if the normal account API rejects them too."""
+        async with self._alert_auth_lock:
+            if self.credentials is not creds:
+                return
+            now = monotonic()
+            if now < self._alert_auth_retry_at:
+                raise CloudError("Xiaomi camera alert authentication check is on cooldown")
+            self._alert_auth_retry_at = now + ALERT_AUTH_COOLDOWN
+            # Never hold the video refresh lock during this optional probe.
+            try:
+                await self.request("/v2/home/device_list_page", {"limit": 1}, retry=False)
+            except AuthenticationError:
+                await self._refresh_if_current(creds)
+                return
+            if self.credentials is creds:
+                raise CloudError("Xiaomi rejected camera alerts while account login is valid")
 
     async def _signed_call(
         self, method: str, base: str, path: str, params: dict[str, Any], *, retry: bool = True
@@ -484,6 +557,8 @@ class XiaomiCloud:
                 timeout=TIMEOUT,
                 allow_redirects=False,
             ) as response:
+                if response.status == 403 and base == self.camera_url:
+                    raise CloudError("Xiaomi camera alert access denied (HTTP 403)", code=403)
                 if response.status in (401, 403):
                     result = {"code": -10001}
                 elif response.status == 426:
@@ -491,36 +566,35 @@ class XiaomiCloud:
                 elif response.status != 200:
                     raise CloudError(f"Xiaomi cloud HTTP error {response.status}")
                 else:
-                    raw = await response.read()
+                    raw = await _read_limited(response, MAX_CLOUD_BYTES)
                     try:
                         result = json.loads(
                             rc4_drop1024(signed, base64.b64decode(raw, validate=True))
                         )
-                    except (ValueError, UnicodeError):
+                    except (ValueError, RecursionError):
                         # Some authentication errors are returned unencrypted.
                         try:
                             result = json.loads(raw)
-                        except (ValueError, UnicodeError):
+                        except (ValueError, RecursionError):
                             raise CloudError("Invalid Xiaomi cloud response") from None
-        except (aiohttp.ClientError, TimeoutError):
+        except (aiohttp.ClientError, TimeoutError, ValueError):
             raise CloudError("Cannot connect to Xiaomi cloud") from None
         if not isinstance(result, dict):
             raise CloudError("Unexpected Xiaomi cloud response")
         code = result.get("code")
+        if not isinstance(code, int) or isinstance(code, bool):
+            raise CloudError("Unexpected Xiaomi cloud response code")
         if code in {-10001, -10000, -10004, 3}:
             if retry:
-                async with self._refresh_lock:
-                    if self.credentials is creds:
-                        # Keep the current credentials readable until login completes.
-                        refreshed = XiaomiCloud(self.session, self.region)
-                        await refreshed.login_with_token(creds.user_id, creds.pass_token)
-                        self.credentials = refreshed.credentials
+                if base == self.camera_url:
+                    await self._check_alert_auth(creds)
+                else:
+                    await self._refresh_if_current(creds)
                 return await self._signed_call(method, base, path, params, retry=False)
             raise AuthenticationError("Xiaomi account needs to be authenticated again")
         if code != 0:
             raise CloudError(
-                f"Xiaomi cloud rejected the request (code {code if isinstance(code, int) else 'unknown'})",
-                code=code if isinstance(code, int) else None,
+                f"Xiaomi cloud rejected the request (code {code})", code=code,
             )
         return result
 
@@ -533,7 +607,10 @@ class XiaomiCloud:
             )
             if not isinstance(result, dict):
                 raise CloudError("Invalid Xiaomi device list")
-            for raw in result.get("list", []):
+            rows = result.get("list")
+            if not isinstance(rows, list):
+                raise CloudError("Invalid Xiaomi device list")
+            for raw in rows:
                 if (
                     isinstance(raw, dict)
                     and raw.get("did")
@@ -544,8 +621,10 @@ class XiaomiCloud:
                     device = CameraDevice.from_cloud(raw)
                     devices[device.did] = device
             next_start = str(result.get("next_start_did") or "")
-            if not result.get("has_more") or not next_start or next_start == start:
+            if not result.get("has_more"):
                 return list(devices.values())
+            if not next_start or next_start == start:
+                raise CloudError("Incomplete Xiaomi device list")
             start = next_start
         raise CloudError("Xiaomi device list pagination limit exceeded")
 
@@ -645,8 +724,8 @@ class XiaomiCloud:
             )
         try:
             key = bytes.fromhex(result["public_key"])
-            signature = str(result["sign"])
-            if len(key) != 32 or not signature:
+            signature = result["sign"]
+            if len(key) != 32 or not isinstance(signature, str) or not signature.strip():
                 raise ValueError
         except (KeyError, ValueError, TypeError):
             raise ProtocolError("Xiaomi returned invalid camera session keys") from None

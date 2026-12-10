@@ -1,0 +1,113 @@
+"""Offline config entry lifecycle tests with slow cloud reads and simulated rotation."""
+
+import ast
+import asyncio
+from copy import deepcopy
+from dataclasses import dataclass
+import logging
+from pathlib import Path
+from types import SimpleNamespace
+import unittest
+from unittest.mock import AsyncMock, Mock
+
+COMP = Path(__file__).resolve().parents[1] / "custom_components/xiaomi_camera_native"
+
+
+def setup_functions(env):
+    exec((COMP / "const.py").read_text(), env)
+    tree = ast.parse((COMP / "__init__.py").read_text())
+    tree.body = [
+        node for node in tree.body
+        if getattr(node, "module", "") == "__future__"
+        or getattr(node, "name", "") in {"RuntimeData", "async_setup_entry", "_options_updated"}
+    ]
+    exec(compile(tree, "setup", "exec"), env)
+    return env
+
+
+class AlertStartupTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.blocked = asyncio.Event()
+        self.pending = []
+        self.order = []
+        self.token = {"service_token": "old"}
+        cloud = SimpleNamespace(
+            authenticate=AsyncMock(), credentials=SimpleNamespace(persistent=self.token.copy)
+        )
+        self.entry = SimpleNamespace(
+            data={"region": "cn", "service_token": "old", "devices": [
+                {"did": did, "model": "test"} for did in ("a", "b", "c")
+            ]},
+            options={}, entry_id="test", add_update_listener=Mock(),
+            async_on_unload=Mock(), async_create_background_task=self.spawn,
+        )
+        self.hass = SimpleNamespace(
+            config_entries=SimpleNamespace(
+                async_update_entry=Mock(side_effect=lambda entry, data: setattr(entry, "data", data)),
+                async_forward_entry_setups=AsyncMock(side_effect=self.forward),
+                async_reload=AsyncMock(),
+            ), bus=Mock(),
+        )
+        self.env = setup_functions(dict(
+            dataclass=dataclass, deepcopy=deepcopy, _LOGGER=logging.getLogger(__name__),
+            async_create_clientsession=Mock(), DummyCookieJar=Mock(), XiaomiCloud=lambda *_: cloud,
+            CameraAddressResolver=Mock(), CameraDevice=SimpleNamespace, get_ffmpeg_manager=Mock(),
+            StreamOptions=Mock(), CameraSession=lambda cloud, dev, *a, **kw: SimpleNamespace(device=dev),
+            LoopbackServer=lambda _: SimpleNamespace(start=AsyncMock(), close=AsyncMock()),
+            async_register_frontend=AsyncMock(), DetectionCoordinator=self.coordinator,
+            PLATFORMS=["camera", "button", "sensor", "binary_sensor"],
+            _cleanup_removed_camera_devices=Mock(), _cleanup_unsupported_ipc020_tilt_entities=Mock(),
+            EVENT_HOMEASSISTANT_STOP="stop",
+        ))
+
+    async def asyncTearDown(self):
+        self.blocked.set()
+        await asyncio.gather(*self.pending)
+
+    def coordinator(self, hass, entry, cloud, device, interval, save):
+        async def refresh():
+            if device.did == "a":
+                await self.blocked.wait()
+            self.order.append(device.did)
+        return SimpleNamespace(async_refresh=refresh, interval=interval, save=save)
+
+    async def forward(self, entry, platforms):
+        self.order.append("platforms")
+
+    def spawn(self, hass, coro, name):
+        self.order.append("spawn")
+        self.pending.append(asyncio.create_task(coro))
+
+    async def start(self):
+        self.assertTrue(await asyncio.wait_for(self.env["async_setup_entry"](self.hass, self.entry), 1))
+        await asyncio.sleep(0)
+        return self.entry.runtime_data.detection
+
+    async def test_upgrade_does_not_poll_by_default(self):
+        self.assertEqual(await self.start(), [])
+        self.assertEqual(self.order, ["platforms"])
+
+    async def test_slow_camera_does_not_block_setup_or_second_camera(self):
+        self.entry.options["profiles"] = {
+            "a": {"alerts_enabled": True, "alert_interval": 120},
+            "b": {"alerts_enabled": True},
+            "c": {"alerts_enabled": False},
+        }
+        coordinators = await self.start()
+        self.assertEqual([c.interval for c in coordinators], [120, 30])
+        self.assertEqual(self.order, ["platforms", "spawn", "spawn", "b"])
+        self.assertFalse(self.pending[0].done())
+
+    async def test_idle_rotation_saved_once_and_late_poll_cannot_overwrite_reauth(self):
+        self.entry.options["profiles"] = {"b": {"alerts_enabled": True}}
+        coordinator, = await self.start()
+        self.token.update(service_token="rotated")
+        coordinator.save()
+        coordinator.save()
+        self.assertEqual(self.entry.data["service_token"], "rotated")
+        self.hass.config_entries.async_update_entry.assert_called_once()
+        await self.env["_options_updated"](self.hass, self.entry)
+        self.hass.config_entries.async_reload.assert_not_awaited()
+        self.entry.data = dict(self.entry.data, service_token="new login")
+        coordinator.save()
+        self.assertEqual(self.entry.data["service_token"], "new login")

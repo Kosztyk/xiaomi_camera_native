@@ -329,20 +329,25 @@ class CS2Connection:
     async def close(self) -> None:
         if self._closed:
             return
-        if self._error is None and (self._writer is not None or self._udp is not None):
-            with suppress(OSError, TimeoutError, TransportError):
-                await self._send(message(0xF0))
-        self._closed = True
-        current = asyncio.current_task()
-        tasks = [task for task in self._tasks if task is not current]
-        for task in tasks:
-            task.cancel()
-        await asyncio.gather(*tasks, return_exceptions=True)
-        if self._udp is not None:
-            self._udp.close()
-        if self._writer is not None:
-            self._writer.close()
-            with suppress(OSError, TimeoutError):
-                await asyncio.wait_for(self._writer.wait_closed(), 2)
-        for channel in self._channels.values():
-            channel.close()
+        try:
+            if self._error is None and (self._writer is not None or self._udp is not None):
+                with suppress(OSError, TimeoutError, TransportError):
+                    await self._send(message(0xF0))
+        finally:
+            # A reload or PTZ timeout can cancel the goodbye write. Release
+            # sockets and wake blocked readers before the next cancellation point.
+            self._closed = True
+            current = asyncio.current_task()
+            tasks = [task for task in self._tasks if task is not current]
+            for task in tasks:
+                task.cancel()
+            if self._udp is not None:
+                self._udp.close()
+            if self._writer is not None:
+                self._writer.close()
+            for channel in self._channels.values():
+                channel.close()
+            await asyncio.gather(*tasks, return_exceptions=True)
+            if self._writer is not None:
+                with suppress(OSError, TimeoutError):
+                    await asyncio.wait_for(self._writer.wait_closed(), 2)

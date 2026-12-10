@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.19 — Mi Home alerts and connection reliability
+
+- Add optional per-camera Motion, Person and Last alert from [victorpre’s PR #9](https://github.com/Kosztyk/xiaomi_camera_native/pull/9).
+- Handle delayed classifications, ignore unrelated event types for motion automations, and keep alert polling independent of video startup.
+- Validate login destinations and account identity, bound cloud responses and preserve refreshed tokens during rediscovery.
+- Close stalled local streams and release camera sockets during reload. [Release notes](RELEASE_NOTES_0.3.19.md)
+
+## 0.3.19b1 — Optional Mi Home alerts
+
+- Add Motion, Person and Last alert from [victorpre’s PR #9](https://github.com/Kosztyk/xiaomi_camera_native/pull/9). Enable polling separately for each camera.
+- Isolate failures and startup, suppress historical alerts, track separate timers, and protect shared authentication. [Beta notes and test steps](RELEASE_NOTES_0.3.19b1.md)
+
 ## 0.3.18 — Release disconnected snapshot and live-view clients
 
 - Stop counting a closed snapshot or player as a viewer while the camera is waiting for its first or next frame. Other viewers keep their stream. The camera can enter its configured idle period when the last viewer leaves.

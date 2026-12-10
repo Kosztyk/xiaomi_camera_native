@@ -1,15 +1,12 @@
-"""Motion and person alerts from Mi Home's cloud event list.
-
-The camera uploads an alert when its motion detection (Mi Home's home
-monitoring) sees something. Alerts arrive with the cloud's delay, and the camera
-sends at most one per alarm interval, which is set in the Mi Home app.
-"""
+"""Per-camera polling and independent motion and person pulses."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+import asyncio
 import logging
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
@@ -22,83 +19,164 @@ from .protocol.errors import XiaomiError
 
 _LOGGER = logging.getLogger(__name__)
 
-POLL_INTERVAL = timedelta(seconds=30)
-# Longer than one poll, so a new alert is always visible for at least one update.
 HOLD = timedelta(seconds=90)
 LOOKBACK = timedelta(days=1)
-PERSON_TAGS = ("People", "Face")
+MAX_BACKOFF = timedelta(minutes=15)
+# Xiaomi combines classifications with colons. Match whole tags so unrelated
+# names containing "face" or "people" cannot fire an automation.
+PERSON_TAGS = frozenset({
+    "people", "peoplemotion", "face", "facemotion", "facedetection",
+    "facerecognition", "knownface", "unknownface", "familiarface", "strangerface",
+    "person", "personmotion", "humanmotion",
+})
+MOTION_TAGS = PERSON_TAGS | {
+    "motion", "objectmotion", "motiondetection", "petmotion", "animalmotion",
+    "vehiclemotion", "carmotion",
+}
 
 
 @dataclass(frozen=True)
 class CameraEvent:
     time: datetime
     types: tuple[str, ...]
-    # When this integration first saw the alert; drives the on/off sensors.
-    seen: datetime
 
     @property
     def person(self) -> bool:
-        return any(tag in kind for kind in self.types for tag in PERSON_TAGS)
+        return any(kind.casefold() in PERSON_TAGS for kind in self.types)
+
+    @property
+    def motion(self) -> bool:
+        return any(kind.casefold() in MOTION_TAGS for kind in self.types)
+
+    def merged(self, other: CameraEvent) -> CameraEvent:
+        """Mi Home may enrich an existing alert with additional classifications."""
+        return CameraEvent(self.time, tuple(dict.fromkeys(self.types + other.types)))
 
 
-def parse_event(raw: dict, seen: datetime) -> CameraEvent | None:
+def parse_event(raw: dict) -> CameraEvent | None:
     try:
-        created = datetime.fromtimestamp(int(raw["createTime"]) / 1000, timezone.utc)
+        created = datetime.fromtimestamp(int(raw["createTime"]) / 1000, UTC)
     except (KeyError, TypeError, ValueError, OverflowError, OSError):
         return None
-    types = tuple(t for t in str(raw.get("eventType") or "").split(":") if t)
-    return CameraEvent(created, types, seen)
+    kind = raw.get("eventType")
+    if not isinstance(kind, str):
+        return None
+    types = tuple(dict.fromkeys(t.strip() for t in kind.split(":") if t.strip()))
+    return CameraEvent(created, types) if types else None
 
 
-def is_active(event: CameraEvent | None, now: datetime, person: bool = False) -> bool:
-    if event is None or (person and not event.person):
-        return False
-    return now - event.seen < HOLD
-
-
-class DetectionCoordinator(DataUpdateCoordinator[dict[str, CameraEvent | None]]):
-    """One cloud request per camera on each poll."""
+class DetectionCoordinator(DataUpdateCoordinator[CameraEvent | None]):
+    """A slow or unavailable camera only affects its own alert entities."""
 
     def __init__(
-        self, hass: HomeAssistant, entry: ConfigEntry, cloud: XiaomiCloud,
-        devices: list[CameraDevice],
+        self,
+        hass: HomeAssistant,
+        entry: ConfigEntry,
+        cloud: XiaomiCloud,
+        device: CameraDevice,
+        interval_seconds: int,
+        save_credentials: Callable[[], None],
     ) -> None:
+        self._interval = timedelta(seconds=interval_seconds)
         super().__init__(
-            hass, _LOGGER, config_entry=entry, name=f"{DOMAIN} detection",
-            update_interval=POLL_INTERVAL,
+            hass, _LOGGER, config_entry=entry, name=f"{DOMAIN} alerts ({device.name})",
+            update_interval=self._interval,
         )
-        self.cloud = cloud
-        self.devices = devices
+        self.device = device
+        self._cloud = cloud
+        self._save_credentials = save_credentials
+        self._cutoff: datetime | None = None
+        self._recent: dict[datetime, CameraEvent] = {}
+        self._timers: dict[str, asyncio.TimerHandle] = {}
+        self._closed = False
 
-    async def _async_update_data(self) -> dict[str, CameraEvent | None]:
-        now = dt_util.utcnow()
-        previous = self.data or {}
-        latest: dict[str, CameraEvent | None] = {}
-        failures = 0
-        for device in self.devices:
-            old = previous.get(device.did)
+    @property
+    def ready(self) -> bool:
+        """Keep the entities unavailable until the first successful background read."""
+        return not self._closed and self._cutoff is not None and self.last_update_success
+
+    def is_active(self, key: str) -> bool:
+        return key in self._timers
+
+    def _pulse(self, key: str) -> None:
+        if timer := self._timers.pop(key, None):
+            timer.cancel()
+        self._timers[key] = self.hass.loop.call_later(
+            HOLD.total_seconds(), self._expire, key
+        )
+
+    def _expire(self, key: str) -> None:
+        self._timers.pop(key, None)
+        self.async_update_listeners()
+
+    def _clear_pulses(self) -> None:
+        for timer in self._timers.values():
+            timer.cancel()
+        self._timers.clear()
+
+    async def async_shutdown(self) -> None:
+        """Home Assistant registers this callback when the coordinator is created."""
+        self._closed = True
+        self._clear_pulses()
+        await super().async_shutdown()
+
+    async def _async_update_data(self) -> CameraEvent | None:
+        start = dt_util.utcnow()
+        try:
             try:
-                events = await self.cloud.camera_events(
-                    device,
-                    int((now - LOOKBACK).timestamp() * 1000),
-                    int(now.timestamp() * 1000) + 999,
+                rows = await self._cloud.camera_events(
+                    self.device,
+                    int((start - LOOKBACK).timestamp() * 1000),
+                    int(start.timestamp() * 1000),
                 )
-            except XiaomiError as err:
-                failures += 1
-                _LOGGER.warning("Cannot read alerts for %s: %s", device.name, err)
-                latest[device.did] = old
+            finally:
+                # An authentication retry can rotate the token even if it then fails.
+                if not self._closed:
+                    self._save_credentials()
+            if self._closed:
+                return self.data
+            events = [
+                event for row in rows
+                if (event := parse_event(row)) and start - LOOKBACK <= event.time <= start
+            ]
+            if rows and not events:
+                raise UpdateFailed("No valid camera alerts in the requested time range")
+        except (XiaomiError, TimeoutError, UpdateFailed) as err:
+            self._clear_pulses()
+            interval = self.update_interval or self._interval
+            self.update_interval = max(self._interval, min(interval * 2, MAX_BACKOFF))
+            raise UpdateFailed(f"Cannot read camera alerts ({err})") from None
+
+        self.update_interval = self._interval
+        return self._apply(events, start, dt_util.utcnow())
+
+    def _apply(
+        self, events: list[CameraEvent], start: datetime, received: datetime
+    ) -> CameraEvent | None:
+        # Never reopen a discarded history window after a backwards clock jump.
+        cutoff = max(self._cutoff or start, received - max(HOLD, 2 * self._interval))
+        self._cutoff = cutoff
+        self._recent = {t: e for t, e in self._recent.items() if t > cutoff}
+
+        latest = self.data
+        ordered = sorted(events, key=lambda e: e.time)
+        # A current batch can include a late upload behind the newest row.
+        # An entirely older response cannot safely introduce unseen alerts.
+        current = latest is None or bool(ordered and ordered[-1].time >= latest.time)
+        for event in ordered:
+            known = self._recent.get(event.time)
+            newer = latest is None or event.time > latest.time
+            if newer:
+                latest = event
+            elif event.time == latest.time:
+                latest = latest.merged(event)
+            # Never replay old history or move Last alert backwards. An alert
+            # already processed in this session may still acquire a person tag.
+            if event.time <= cutoff or (not current and known is None):
                 continue
-            event = parse_event(events[0], now) if events else None
-            if event is None:
-                latest[device.did] = old
-            elif old is not None and old.time == event.time:
-                latest[device.did] = old  # same alert, keep when it was first seen
-            elif self.data is None:
-                # First poll after start-up: an alert that is already old must
-                # not switch the sensors on.
-                latest[device.did] = CameraEvent(event.time, event.types, event.time)
-            else:
-                latest[device.did] = event
-        if self.devices and failures == len(self.devices):
-            raise UpdateFailed("Cannot read camera alerts from the Xiaomi cloud")
+            if event.motion and (known is None or not known.motion):
+                self._pulse("motion")
+            if event.person and (known is None or not known.person):
+                self._pulse("person")
+            self._recent[event.time] = known.merged(event) if known else event
         return latest

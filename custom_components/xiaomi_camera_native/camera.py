@@ -175,7 +175,7 @@ class NativeXiaomiCamera(Camera):
                         )
                     except TimeoutError:
                         raise
-                    except Exception:
+                    except (OSError, RuntimeError, ValueError):
                         image = None
                     if image is None and self._fast_snapshot_enabled:
                         # Only a reader which exits unsuccessfully gets an
@@ -192,7 +192,7 @@ class NativeXiaomiCamera(Camera):
                     self._set_snapshot_error("FFmpeg did not produce a complete snapshot")
         except TimeoutError:
             self._set_snapshot_error("Snapshot timed out waiting for video")
-        except Exception:
+        except Exception:  # noqa: BLE001 - sanitize all errors at the HA boundary
             # Do not expose commands, loopback tokens, or exception payloads.
             self._set_snapshot_error("Snapshot capture failed")
         self._snapshot_retry_at = loop.time() + SNAPSHOT_RETRY_SECONDS

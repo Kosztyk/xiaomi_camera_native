@@ -171,7 +171,9 @@ class TokenRefreshTests(unittest.IsolatedAsyncioTestCase):
             yield SimpleNamespace(
                 status=status,
                 headers=headers or {},
-                read=AsyncMock(return_value=b'{"code":0,"result":{"list":[]}}'),
+                content=SimpleNamespace(
+                    read=AsyncMock(side_effect=[b'{"code":0,"result":{"list":[]}}', b""])
+                ),
             )
 
         return Mock(side_effect=[result(status) for status in statuses])
@@ -198,7 +200,9 @@ class TokenRefreshTests(unittest.IsolatedAsyncioTestCase):
                 yield SimpleNamespace(status=401)
             else:
                 body = b'{"code":0,"result":{"p2p_id":"fixture","password":"fixture"}}'
-                yield SimpleNamespace(status=200, read=AsyncMock(return_value=body))
+                yield SimpleNamespace(
+                    status=200, content=SimpleNamespace(read=AsyncMock(side_effect=[body, b""]))
+                )
 
         async def refresh(client, user_id, pass_token):
             refreshes.append((user_id, pass_token))

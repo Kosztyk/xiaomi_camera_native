@@ -93,7 +93,13 @@
           "idle_timeout": "Disconnect after no viewers (seconds)",
           "auto_update_ip": "Automatically update camera IP",
           "experimental_pan_tilt": "Enable horizontal pan (ipc020)",
-          "experimental_legacy_tutk": "Use TUTK LAN transport (ipc020)"
+          "experimental_legacy_tutk": "Use TUTK LAN transport (ipc020)",
+          "alerts_enabled": "Enable Mi Home cloud alerts",
+          "alert_interval": "Alert polling interval (seconds)"
+        },
+        "data_description": {
+          "alerts_enabled": "Adds Motion, Person and Last alert sensors for this camera. Enable home monitoring in Mi Home. Home Assistant checks Xiaomi’s cloud even when nobody watches the video.",
+          "alert_interval": "Choose 30 to 300 seconds. This setting applies only when cloud alerts are enabled."
         }
       },
       "rediscover": {
@@ -110,7 +116,8 @@
       "invalid_captcha": "Enter the new CAPTCHA shown below.",
       "select_camera": "Select at least one camera.",
       "invalid_host": "Enter the camera's local IPv4 address.",
-      "invalid_height": "Choose a maximum H.264 height of 360p, 720p, 1080p or 2160p."
+      "invalid_height": "Choose a maximum H.264 height of 360p, 720p, 1080p or 2160p.",
+      "invalid_alert_interval": "Enter a whole number from 30 to 300 seconds."
     },
     "abort": {
       "already_configured": "This Xiaomi account and region are already configured.",

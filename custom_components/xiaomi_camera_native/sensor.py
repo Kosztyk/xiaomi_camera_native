@@ -24,9 +24,8 @@ LAST_ALERT = SensorEntityDescription(
 async def async_setup_entry(
     hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
-    coordinator = entry.runtime_data.detection
     async_add_entities(
-        LastAlertSensor(coordinator, device, LAST_ALERT) for device in coordinator.devices
+        LastAlertSensor(coordinator, LAST_ALERT) for coordinator in entry.runtime_data.detection
     )
 
 

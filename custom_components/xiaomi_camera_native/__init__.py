@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
+import logging
 from copy import deepcopy
 from dataclasses import dataclass
-import logging
 from typing import Any
 
 from aiohttp import DummyCookieJar
@@ -13,10 +13,21 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
-from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_create_clientsession
 
-from .const import CONF_DEVICES, CONF_PROFILES, CONF_REGION, DOMAIN
+from .const import (
+    CONF_ALERT_INTERVAL,
+    CONF_ALERTS_ENABLED,
+    CONF_DEVICES,
+    CONF_PROFILES,
+    CONF_REGION,
+    DEFAULT_ALERT_INTERVAL,
+    DOMAIN,
+    MAX_ALERT_INTERVAL,
+    MIN_ALERT_INTERVAL,
+)
 from .detection import DetectionCoordinator
 from .frontend import async_register_frontend
 from .protocol.address import CameraAddressResolver, router_addresses
@@ -35,7 +46,7 @@ class RuntimeData:
     sessions: dict[str, CameraSession]
     entry_data: dict[str, Any]
     entry_options: dict[str, Any]
-    detection: DetectionCoordinator
+    detection: list[DetectionCoordinator]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -60,6 +71,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     )
 
     def save_rotated_credentials() -> None:
+        # A late poll from the previous login must never overwrite reauth data.
+        if entry.data != known_data:
+            return
         credentials = cloud.credentials.persistent()
         if any(entry.data.get(key) != value for key, value in credentials.items()):
             known_data.update(credentials)
@@ -113,11 +127,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     try:
         await server.start()
         await async_register_frontend(hass)
-        detection = DetectionCoordinator(
-            hass, entry, cloud, [session.device for session in sessions.values()]
-        )
-        # Alerts are optional: a failed first read must not block the video.
-        await detection.async_refresh()
+        detection = []
+        for did, session in sessions.items():
+            profile = profiles.get(did, {})
+            if profile.get(CONF_ALERTS_ENABLED) is not True:
+                continue
+            interval = profile.get(CONF_ALERT_INTERVAL, DEFAULT_ALERT_INTERVAL)
+            if type(interval) is not int or not MIN_ALERT_INTERVAL <= interval <= MAX_ALERT_INTERVAL:
+                interval = DEFAULT_ALERT_INTERVAL
+            detection.append(DetectionCoordinator(
+                hass, entry, cloud, session.device, interval, save_rotated_credentials
+            ))
         entry.runtime_data = RuntimeData(
             cloud, server, sessions, known_data, known_options, detection
         )
@@ -130,12 +150,20 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         except Exception:
             # A registry cleanup error must never bring down working streams.
             _LOGGER.exception("Failed to reconcile removed Xiaomi camera devices")
+        # Entry-owned tasks are cancelled on unload. Each camera can recover
+        # independently while video and PTZ are already available.
+        for index, coordinator in enumerate(detection):
+            entry.async_create_background_task(
+                hass, coordinator.async_refresh(), f"Xiaomi initial alert poll {index}"
+            )
     except BaseException:
         await server.close()
         raise
     entry.async_on_unload(entry.add_update_listener(_options_updated))
 
     async def shutdown(_event) -> None:
+        for coordinator in detection:
+            await coordinator.async_shutdown()
         await server.close()
 
     entry.async_on_unload(hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, shutdown))

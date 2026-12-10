@@ -191,7 +191,7 @@ class TutkClient:
         cls, host: str, provision: LegacyProvisioning, *,
         quality: str = 'hd', start_video: bool = True,
         on_status: Callable[[TutkStatus], None] | None = None,
-    ) -> 'TutkClient':
+    ) -> TutkClient:
         try:
             ip = ipaddress.IPv4Address(host)
             if ip.is_unspecified or ip.is_multicast or int(ip) == 0xFFFFFFFF:
@@ -741,12 +741,14 @@ class TutkClient:
 
     async def close(self) -> None:
         self._closed = True
-        if self._read_task is not None:
-            self._read_task.cancel()
-            await asyncio.gather(self._read_task, return_exceptions=True)
-            self._read_task = None
-        if self._sock is not None:
-            self._sock.close()
-            self._sock = None
-        with suppress(asyncio.QueueFull):
-            self._media.put_nowait(None)
+        try:
+            if self._read_task is not None:
+                self._read_task.cancel()
+                await asyncio.gather(self._read_task, return_exceptions=True)
+                self._read_task = None
+        finally:
+            if self._sock is not None:
+                self._sock.close()
+                self._sock = None
+            with suppress(asyncio.QueueFull):
+                self._media.put_nowait(None)

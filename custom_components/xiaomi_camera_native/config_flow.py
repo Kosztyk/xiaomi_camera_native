@@ -14,7 +14,19 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import selector
 from homeassistant.helpers.aiohttp_client import async_create_clientsession
 
-from .const import CONF_DEVICES, CONF_PASS_TOKEN, CONF_PROFILES, CONF_REGION, CONF_USER_ID, DOMAIN
+from .const import (
+    CONF_ALERT_INTERVAL,
+    CONF_ALERTS_ENABLED,
+    CONF_DEVICES,
+    CONF_PASS_TOKEN,
+    CONF_PROFILES,
+    CONF_REGION,
+    CONF_USER_ID,
+    DEFAULT_ALERT_INTERVAL,
+    DOMAIN,
+    MAX_ALERT_INTERVAL,
+    MIN_ALERT_INTERVAL,
+)
 from .protocol.cloud import REGIONS, CameraDevice, XiaomiCloud
 from .protocol.errors import AuthenticationError, CloudError, LoginChallenge
 from .protocol.miss import EXPERIMENTAL_PAN_TILT_MODELS
@@ -54,10 +66,21 @@ class XiaomiCameraConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             if self._cloud is not None:
                 self._cloud.session.detach()
             self._cloud = XiaomiCloud(
-                async_create_clientsession(self.hass, cookie_jar=DummyCookieJar()), region
+                async_create_clientsession(
+                    self.hass, auto_cleanup=False, cookie_jar=DummyCookieJar()
+                ),
+                region,
             )
         self._region = region
         return self._cloud
+
+    @callback
+    def async_remove(self) -> None:
+        """Release the login session when the user finishes or cancels the flow."""
+        if self._cloud is not None:
+            self._cloud.session.detach()
+            self._cloud = None
+        self._challenge = None
 
     async def async_step_login(self, user_input: dict[str, Any] | None = None):
         errors = {}
@@ -167,7 +190,15 @@ class XiaomiCameraConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         if self._reauth_entry is not None:
             if self._reauth_entry.unique_id != unique_id:
                 return self.async_abort(reason="wrong_account")
-            return self.async_update_reload_and_abort(self._reauth_entry, data_updates=credentials)
+            entry = self._reauth_entry
+            changed = self.hass.config_entries.async_update_entry(
+                entry, data={**entry.data, **credentials}
+            )
+            # A loaded entry's update listener already reloads changed credentials.
+            # Failed setup has no listener. Unchanged credentials still need a retry.
+            if not changed or entry.state != config_entries.ConfigEntryState.LOADED:
+                self.hass.config_entries.async_schedule_reload(entry.entry_id)
+            return self.async_abort(reason="reauth_successful")
         await self.async_set_unique_id(unique_id)
         self._abort_if_unique_id_configured()
         try:
@@ -217,6 +248,7 @@ class XiaomiCameraOptionsFlow(config_entries.OptionsFlow):
         self._did = ""
         self._discovered: list[CameraDevice] = []
         self._credentials: dict[str, str] = {}
+        self._original_credentials: dict[str, str | None] = {}
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None):
         return self.async_show_menu(step_id="init", menu_options=["camera", "rediscover"])
@@ -240,12 +272,15 @@ class XiaomiCameraOptionsFlow(config_entries.OptionsFlow):
             raw for raw in self.config_entry.data[CONF_DEVICES] if raw["did"] == self._did
         )
         profiles = self.config_entry.options.get(CONF_PROFILES, {})
+        profile = profiles.get(self._did, {})
+        alerts_enabled = profile.get(CONF_ALERTS_ENABLED) is True
+        interval = profile.get(CONF_ALERT_INTERVAL, DEFAULT_ALERT_INTERVAL)
         current = asdict(
             StreamOptions.from_profile(
                 {
                     "host": device["host"],
                     "quality": "auto" if device["model"] == "mxiang.camera.c301" else "hd",
-                    **profiles.get(self._did, {}),
+                    **profile,
                 }
             )
         )
@@ -263,6 +298,17 @@ class XiaomiCameraOptionsFlow(config_entries.OptionsFlow):
                         raise ValueError
             except ValueError:
                 errors["host"] = "invalid_host"
+            alerts_enabled = user_input.get(CONF_ALERTS_ENABLED, alerts_enabled) is True
+            # NumberSelector may return an integral float. Never truncate fractions.
+            requested = user_input.get(CONF_ALERT_INTERVAL, interval)
+            if (
+                isinstance(requested, (float, int))
+                and MIN_ALERT_INTERVAL <= requested <= MAX_ALERT_INTERVAL
+                and int(requested) == requested
+            ):
+                interval = int(requested)
+            else:
+                errors[CONF_ALERT_INTERVAL] = "invalid_alert_interval"
             if not errors:
                 return self.async_create_entry(
                     title="",
@@ -271,9 +317,11 @@ class XiaomiCameraOptionsFlow(config_entries.OptionsFlow):
                         CONF_PROFILES: {
                             **profiles,
                             self._did: {
-                                **profiles.get(self._did, {}),
+                                **profile,
                                 **user_input,
                                 "height": height,
+                                CONF_ALERTS_ENABLED: alerts_enabled,
+                                CONF_ALERT_INTERVAL: interval,
                             },
                         },
                     },
@@ -315,6 +363,15 @@ class XiaomiCameraOptionsFlow(config_entries.OptionsFlow):
             fields[
                 vol.Required("experimental_pan_tilt", default=current["experimental_pan_tilt"])
             ] = bool
+        fields[vol.Required(CONF_ALERTS_ENABLED, default=alerts_enabled)] = bool
+        fields[vol.Required(CONF_ALERT_INTERVAL, default=interval)] = selector.NumberSelector(
+            selector.NumberSelectorConfig(
+                min=MIN_ALERT_INTERVAL,
+                max=MAX_ALERT_INTERVAL,
+                step=1,
+                mode=selector.NumberSelectorMode.BOX,
+            )
+        )
         return self.async_show_form(
             step_id="profile",
             errors=errors,
@@ -324,14 +381,20 @@ class XiaomiCameraOptionsFlow(config_entries.OptionsFlow):
 
     async def async_step_rediscover(self, user_input: dict[str, Any] | None = None):
         if not self._discovered:
+            original = self.config_entry.data
             cloud = XiaomiCloud(
-                async_create_clientsession(self.hass, cookie_jar=DummyCookieJar()),
-                self.config_entry.data[CONF_REGION],
+                async_create_clientsession(
+                    self.hass, auto_cleanup=False, cookie_jar=DummyCookieJar()
+                ),
+                original[CONF_REGION],
             )
             try:
-                await cloud.authenticate(self.config_entry.data)
+                await cloud.authenticate(original)
                 self._discovered = await cloud.devices()
                 self._credentials = cloud.credentials.persistent()
+                self._original_credentials = {
+                    key: original.get(key) for key in self._credentials
+                }
             except AuthenticationError:
                 return self.async_abort(reason="reauth_required")
             except CloudError:
@@ -343,30 +406,27 @@ class XiaomiCameraOptionsFlow(config_entries.OptionsFlow):
             selected = set(user_input.get("cameras", []))
             devices = [asdict(device) for device in self._discovered if device.did in selected]
             if devices:
+                data = dict(self.config_entry.data)
+                # Polling, video or reauthentication may have rotated the whole
+                # credential set during discovery or while the form was open.
+                if all(data.get(k) == v for k, v in self._original_credentials.items()):
+                    data.update(self._credentials)
+                data[CONF_DEVICES] = devices
+                options = {
+                    **self.config_entry.options,
+                    CONF_PROFILES: {
+                        did: profile
+                        for did, profile in self.config_entry.options.get(CONF_PROFILES, {}).items()
+                        if did in selected
+                    },
+                    "discovery_revision": self.config_entry.options.get("discovery_revision", 0) + 1,
+                }
+                # Commit both together so the listener sees one complete update.
+                # Core's subsequent options save is a no-op for identical values.
                 self.hass.config_entries.async_update_entry(
-                    self.config_entry,
-                    data={
-                        **self.config_entry.data,
-                        **self._credentials,
-                        CONF_DEVICES: devices,
-                    },
+                    self.config_entry, data=data, options=options
                 )
-                # A changed options value ensures the update listener reloads.
-                return self.async_create_entry(
-                    title="",
-                    data={
-                        **self.config_entry.options,
-                        # Removed cameras must not retain hidden stream/PTZ
-                        # profiles if they are later rediscovered and re-added.
-                        CONF_PROFILES: {
-                            did: profile
-                            for did, profile in self.config_entry.options.get(CONF_PROFILES, {}).items()
-                            if did in selected
-                        },
-                        "discovery_revision": self.config_entry.options.get("discovery_revision", 0)
-                        + 1,
-                    },
-                )
+                return self.async_create_entry(title="", data=options)
             errors["base"] = "select_camera"
         known = {raw["did"] for raw in self.config_entry.data[CONF_DEVICES]}
         return self.async_show_form(

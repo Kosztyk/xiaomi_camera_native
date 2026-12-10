@@ -8,19 +8,18 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN, TARGET_MODELS
 from .detection import CameraEvent, DetectionCoordinator
-from .protocol.cloud import CameraDevice
 
 
 class DetectionEntity(CoordinatorEntity[DetectionCoordinator]):
     _attr_has_entity_name = True
 
     def __init__(
-        self, coordinator: DetectionCoordinator, device: CameraDevice,
+        self, coordinator: DetectionCoordinator,
         description: EntityDescription,
     ) -> None:
         super().__init__(coordinator)
         self.entity_description = description
-        self._did = device.did
+        device = coordinator.device
         self._attr_unique_id = f"{device.did}_{description.key}"
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, device.did)},
@@ -30,5 +29,9 @@ class DetectionEntity(CoordinatorEntity[DetectionCoordinator]):
         )
 
     @property
+    def available(self) -> bool:
+        return self.coordinator.ready
+
+    @property
     def event(self) -> CameraEvent | None:
-        return (self.coordinator.data or {}).get(self._did)
+        return self.coordinator.data

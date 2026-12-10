@@ -2,6 +2,41 @@
 
 This document distinguishes packaging checks from functional hardware testing.
 
+## Release validation (0.3.19)
+
+See the [source and security audit](docs/AUDIT_0.3.19.md) and [release notes](RELEASE_NOTES_0.3.19.md).
+
+| Check | Result |
+|---|---|
+| Python regression suite | 134 tests passed on each of Python 3.12, 3.13 and 3.14 |
+| Home Assistant Core 2026.12.1 | Isolated alert setup, state changes, outage, recovery, reload and cancellation passed with simulated cloud responses |
+| Camera controls | 3 Node tests and 29 Chromium checks passed |
+| FFmpeg | Six JPEG captures passed on generated H.264 and H.265 MPEG-TS input |
+| Python compilation, package structure, Ruff | Passed |
+| Local Hassfest (Core 2026.12.1) | Passed |
+| Local HACS schemas | Repository metadata, integration manifest and categories passed |
+| Bandit | 17 findings reviewed in the audit |
+| GitHub Actions and physical cameras on final build | Pending |
+
+The release ZIP contains the integration under `custom_components/xiaomi_camera_native/`. The source ZIP contains the same component, tests, workflow and documentation.
+
+## Beta validation (0.3.19b1)
+
+Built from PR #9 at `9de69e360245142f2bfb64ff84f44913d8ee4836` against main `f0f39e64`. The beta adds per-camera options, startup and recovery handling, independent timers, authentication protections and regression tests.
+
+| Check | Result |
+|---|---|
+| Offline Python suite | 109 passed |
+| Package structure, translation consistency and compilation | Passed |
+| Node camera controls | 3 passed |
+| Chromium popup fixture | 29 checks passed |
+| Home Assistant Core 2026.12.1, Python 3.14 | Alert entity lifecycle passed with simulated cloud responses |
+| Live Xiaomi accounts, physical cameras, GitHub HACS and Hassfest jobs | Pending |
+
+Run `python tests/ha_alert_smoke.py` in a Core environment with ha-ffmpeg. It uses a temporary configuration, skips video platform dependencies, and exercises actual config entry setup and sensor platforms. It checks opt-in polling, a blocked first response, startup suppression, timestamp and binary states, accelerated expiry, an outage, recovery, reload and cancellation. The simulated outage intentionally produces one error log. The options schema was also checked in Core with a 60-second interval.
+
+The six-denial regression now makes six GET requests with zero logins. The test uses simulated HTTP 403 responses. Live camera classification, empty-list formats, region behavior and delivery delays still need field confirmation. See the [beta checklist](RELEASE_NOTES_0.3.19b1.md).
+
 ## Release validation (0.3.18)
 
 Two HTTP tests reproduced an abandoned subscription on 0.3.17. One client disconnected before receiving its first frame while a second remained connected. Another disconnected during a gap in playback. Both tests pass on 0.3.18. They use the integration's loopback endpoint, real HTTP connections and a synthetic camera that lets the test decide when a frame arrives. [Regression tests](tests/test_loopback_disconnect.py)

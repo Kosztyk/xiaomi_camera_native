@@ -6,7 +6,9 @@
 
 Xiaomi Camera Native streams compatible cameras to Home Assistant over the local network. It uses **MISS over CS2** on most supported cameras and offers opt-in **TUTK LAN streaming and horizontal pan** for the China-region IMILAB outdoor PTZ camera `chuangmi.camera.ipc020`. [ipc020 setup and hardware results](docs/IPC020.md)
 
-**New in 0.3.18** — A closed player or timed-out snapshot now releases its camera subscription even when video has stalled. Other open viewers can continue watching. [0.3.18 release notes](RELEASE_NOTES_0.3.18.md)
+**New in 0.3.19** — Optional [Mi Home alerts](#motion-and-person-alerts), safer account authentication and improved stream cleanup. Thanks to [victorpre for PR #9](https://github.com/Kosztyk/xiaomi_camera_native/pull/9). [Release notes](RELEASE_NOTES_0.3.19.md)
+
+**0.3.18** — A closed player or timed-out snapshot now releases its camera subscription even when video has stalled. Other open viewers can continue watching. [0.3.18 release notes](RELEASE_NOTES_0.3.18.md)
 
 Version 0.3.17 added four movement buttons for the IMILAB C22 and an adaptive D-pad for supported cameras. It hides after 30 seconds of inactivity. Tap the picture or the restore button to bring it back. [0.3.17 release notes](RELEASE_NOTES_0.3.17.md)
 
@@ -22,7 +24,7 @@ Camera compatibility depends on model and firmware. The table below lists the ha
 - A normal Home Assistant stream source for live view and snapshots.
 - Single-step movement in four directions on verified CS2 cameras and optional **left/right** on `ipc020`.
 - Adaptive circular movement controls below the video or floating over it on constrained displays; configurable opacity, drag positioning and 30-second auto-hide with tap-to-reveal.
-- **Motion** and **Person** sensors and a **Last alert** time from the camera's Mi Home alerts.
+- Optional **Motion** and **Person** sensors and a **Last alert** time from the camera's Mi Home alerts.
 - One shared video connection and, when required, one encoder per camera.
 - On-demand streaming, idle disconnection, bounded reconnection attempts and credential-safe diagnostics.
 
@@ -121,6 +123,8 @@ Open **Settings → Devices & services → Xiaomi Camera Native → Options → 
 | Option | Default | Purpose |
 | --- | --- | --- |
 | Camera IPv4 address | Discovered address | Local address used to connect to the camera. |
+| Enable Mi Home cloud alerts | Off | Add Motion, Person and Last alert for this camera. |
+| Alert polling interval | 30 seconds | Choose 30–300 seconds. Only applies when alerts are enabled. |
 | Automatically update camera IP | Enabled | Recover a changed address from matching router trackers or Xiaomi cloud discovery, and save it after a successful connection. |
 | CS2 transport | Automatic | Accept the camera's negotiated UDP or TCP transport; manual choices are also available. |
 | Camera quality | HD; Automatic for C301 | Select the camera's own stream quality. |
@@ -273,18 +277,32 @@ When reporting an issue, include the camera model, firmware, Home Assistant vers
 
 ## Motion and person alerts
 
-Each camera gets **Motion** and **Person** binary sensors and a **Last alert** timestamp sensor (its `event_type` attribute holds Xiaomi's event type, such as `ObjectMotion:PeopleMotion`). They read the alert list that the Mi Home app shows, from Xiaomi's cloud, every 30 seconds:
+Enable home monitoring in Mi Home and verify that the camera produces alerts. In Home Assistant open **Settings → Devices & services → Xiaomi Camera Native → Configure → Configure a camera**, choose the camera and turn on **Enable Mi Home cloud alerts**. Save and wait for the first successful read. Repeat for each camera you want to monitor.
 
-- Turn on motion detection for the camera in the Mi Home app. Its alert interval limits how often a new alert can arrive; set it to the lowest value for the quickest updates.
-- A sensor turns on when a new alert appears and off about 90 seconds later. Alerts reach the cloud after a short delay, so expect them seconds to a minute after the event.
-- Alerts that already existed when Home Assistant started do not turn the sensors on.
-- If the cloud cannot be reached, the sensors keep their last state; the video is not affected.
+| Entity | Behavior |
+|---|---|
+| Motion | Turns on for 90 seconds for recognized motion or person events, including `ObjectMotion` and `PeopleMotion`. |
+| Person | Turns on independently for 90 seconds for recognized person or face tags, including `PeopleMotion` and `Face`. A motion-only event cannot clear it early. |
+| Last alert | Shows the latest known event timestamp, with `event_type` and `person` attributes. It stays unknown until an event is found. Unrecognized tags remain visible here without activating the binary sensors. |
+
+The first successful read sets the starting point for each camera. Historical events update Last alert without activating either sensor. Each subsequent read examines up to 20 events from the past 24 hours. A detection must be newer than the first successful query and younger than 90 seconds or twice the polling interval, whichever is longer. A batch that includes or advances the latest timestamp can also supply delayed detections. Entirely older responses cannot introduce unseen history. Recent events can gain a person classification later. Duplicate events do not extend timers. A new matching alert restarts its own timer.
+
+Polling is off by default. When enabled it continues even with video closed. At 30 seconds this can mean about 2,880 alert requests per camera per day. Increasing the interval reduces traffic and increases delay. Mi Home's own alert interval and cloud delivery also affect detection. The hardware compatibility table covers video and movement. Alert support depends on the camera and account.
+
+During a failed read the affected camera's alert entities become unavailable and active timers clear. Retries slow down to at most 15 minutes apart. Normal polling resumes on success. An alert access denial does not force an account login. To stop requests, switch off cloud alerts in the camera options.
+
+### Troubleshooting alerts
+
+- **Last alert is unknown** — Check for events in Mi Home during the past 24 hours, the monitoring schedule, selected Xiaomi region and camera permissions. A successful empty read leaves both binary sensors off.
+- **Motion works but Person stays off** — Inspect the `event_type` attribute. A plain `ObjectMotion` event carries no person classification. Report unexpected tags with the model and region.
+- **Alert entities are unavailable** — Check the integration log for permission, authentication or connectivity errors. Existing entities may remain unavailable if you turned off cloud alerts.
 
 ## Privacy and credentials
 
 - Video travels from the camera to Home Assistant over the LAN; this integration does not proxy it through a go2rtc server.
 - Home Assistant stores the Xiaomi account credential. Per-connection TUTK credentials stay in memory. Integration diagnostics omit credentials and media endpoint tokens.
-- Authenticated Xiaomi API requests reject redirects. Requested snapshots are limited to 4,096 pixels per side and 8,847,360 pixels total.
+- Xiaomi login challenges require HTTPS on the account host. Callback redirects are validated at every hop. Login responses are limited to 1 MiB and signed cloud responses to 8 MiB.
+- Signed Xiaomi API requests reject redirects. Requested snapshots are limited to 4,096 pixels per side and 8,847,360 pixels total.
 - The internal media endpoint uses a random port and per-start secret and is bound to the loopback interface.
 - Treat Home Assistant configuration storage and backups as sensitive. Do not publish passTokens, session keys, endpoint secrets or complete configuration dumps in issues.
 

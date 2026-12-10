@@ -10,9 +10,7 @@ from homeassistant.components.binary_sensor import (
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
-from homeassistant.util import dt as dt_util
 
-from .detection import is_active
 from .entity import DetectionEntity
 
 SENSORS = (
@@ -28,10 +26,9 @@ SENSORS = (
 async def async_setup_entry(
     hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
-    coordinator = entry.runtime_data.detection
     async_add_entities(
-        DetectionBinarySensor(coordinator, device, description)
-        for device in coordinator.devices
+        DetectionBinarySensor(coordinator, description)
+        for coordinator in entry.runtime_data.detection
         for description in SENSORS
     )
 
@@ -41,6 +38,4 @@ class DetectionBinarySensor(DetectionEntity, BinarySensorEntity):
 
     @property
     def is_on(self) -> bool:
-        return is_active(
-            self.event, dt_util.utcnow(), person=self.entity_description.key == "person"
-        )
+        return self.coordinator.is_active(self.entity_description.key)

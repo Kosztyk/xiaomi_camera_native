@@ -15,9 +15,20 @@ from aiohttp import web
 from .address import CameraAddressResolver
 from .buffer import ByteLimitedQueue
 from .cloud import CameraDevice, LegacyProvisioning, Provisioning, XiaomiCloud
-from .errors import AuthenticationError, CloudError, ProtocolError, TransportError, XiaomiError
+from .errors import (
+    AuthenticationError,
+    CloudError,
+    ProtocolError,
+    TransportError,
+    XiaomiError,
+)
 from .media import MpegTsMuxer, MuxedVideo
-from .miss import EXPERIMENTAL_PAN_TILT_MODELS, PAN_TILT_OPERATIONS, MissClient, pan_tilt_supported
+from .miss import (
+    EXPERIMENTAL_PAN_TILT_MODELS,
+    PAN_TILT_OPERATIONS,
+    MissClient,
+    pan_tilt_supported,
+)
 from .startup import H264StartupCache
 from .tutk import TutkClient, TutkStatus
 
@@ -35,8 +46,6 @@ H264_HEIGHTS = {360: "360p", 720: "720p", 1080: "1080p", 2160: "2160p"}
 
 def parse_h264_height(value: Any) -> int:
     """Accept supported integer heights and their form/JSON string values."""
-    if isinstance(value, bool):
-        raise ValueError("Invalid H.264 height")
     try:
         height = int(value)
     except (TypeError, ValueError, OverflowError):
@@ -253,7 +262,7 @@ class CameraSession:
                     self.legacy_probe_status = await self.cloud.probe_ipc020_legacy(
                         self.device
                     )
-                except Exception:
+                except (XiaomiError, OSError, ValueError, TypeError, KeyError):
                     self.legacy_probe_status = "legacy_probe_failed"
                 self.on_state()
             raise
@@ -397,7 +406,7 @@ class CameraSession:
                 try:
                     if cached := self._h264_cache.snapshot():
                         queue.put_nowait(cached)
-                except Exception:
+                except (asyncio.QueueFull, ValueError, IndexError, OverflowError):
                     self._h264_cache.disable()
             elif self._cache_valid and self._cache:
                 queue.put_nowait(bytes(self._cache))
@@ -408,7 +417,9 @@ class CameraSession:
             yield queue
         finally:
             self._subscribers.discard(queue)
-            if not self._subscribers and not self._closed:
+            # Multiple evicted viewers may exit after their queues were removed.
+            # Keep just one idle deadline so a new viewer can cancel it reliably.
+            if not self._subscribers and not self._closed and self._idle is None:
                 self._idle = asyncio.get_running_loop().call_later(
                     self.options.idle_timeout, self._stop_when_idle
                 )
@@ -422,7 +433,7 @@ class CameraSession:
         if self.options.video_mode == "h264" and not self._h264_cache.disabled:
             try:
                 self._h264_cache.feed(data)
-            except Exception:
+            except (ValueError, IndexError, OverflowError):
                 # A cache is an optimization, never a dependency of live video.
                 self._h264_cache.disable()
         for queue in list(self._subscribers):
@@ -792,7 +803,8 @@ class LoopbackServer:
         return f"http://127.0.0.1:{self.port}/{self._token}/{did}.ts"
 
     async def _stream(self, request: web.Request) -> web.StreamResponse:
-        if not secrets.compare_digest(request.match_info["token"], self._token):
+        token = request.match_info["token"]
+        if not token.isascii() or not secrets.compare_digest(token, self._token):
             raise web.HTTPNotFound()
         session = self.sessions.get(request.match_info["did"])
         if session is None:
@@ -812,14 +824,24 @@ class LoopbackServer:
                 headers={"Content-Type": "video/mp2t", "Cache-Control": "no-store"}
             )
             try:
-                await response.prepare(request)
-                await response.write(first)
+                # The cached first chunk can be several MiB. A peer that stops
+                # reading it must release its subscription just like later writes.
+                async with asyncio.timeout(10):
+                    await response.prepare(request)
+                    await response.write(first)
                 while True:
-                    data = await asyncio.wait_for(queue.get(), 60)
+                    try:
+                        data = await asyncio.wait_for(queue.get(), 60)
+                    except TimeoutError:
+                        break
                     if data is None:
                         break
                     await asyncio.wait_for(response.write(data), 10)
-            except (ConnectionError, TimeoutError, asyncio.CancelledError):
+            except TimeoutError:
+                # Prevent aiohttp's final write_eof from waiting on the same peer.
+                if (transport := request.transport) is not None:
+                    transport.abort()
+            except ConnectionError:
                 pass
             return response
 

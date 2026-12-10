@@ -147,11 +147,13 @@ class MissClient:
         try:
             while True:
                 await self.connection.read_channel(0, timeout=None)
-        except TransportError:
+        except (TransportError, ProtocolError):
             pass
 
     async def close(self) -> None:
-        if self._commands_task is not None:
-            self._commands_task.cancel()
-            await asyncio.gather(self._commands_task, return_exceptions=True)
-        await self.connection.close()
+        try:
+            if self._commands_task is not None:
+                self._commands_task.cancel()
+                await asyncio.gather(self._commands_task, return_exceptions=True)
+        finally:
+            await self.connection.close()

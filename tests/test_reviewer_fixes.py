@@ -33,12 +33,14 @@ class ReviewerTests(unittest.TestCase):
     def test_versions(self):
         manifest = json.loads((COMP / "manifest.json").read_text())
         version = manifest["version"]
-        self.assertEqual(version, "0.3.18")
+        self.assertEqual(version, "0.3.19")
         self.assertIn(f'VERSION = "{version}"', (COMP / "const.py").read_text())
         self.assertIn('camera-controls.js?v={VERSION}', (COMP / "frontend.py").read_text())
         workflow = (ROOT / ".github/workflows/release.yml").read_text()
-        self.assertIn(f'[[ "$VERSION" == "{version}" ]]', workflow)
+        self.assertRegex(version, r"^[0-9]+[.][0-9]+[.][0-9]+$")
+        self.assertIn(f'[[ "$VERSION" == "{version}" ]] || exit 0', workflow)
         self.assertIn(f'RELEASE_NOTES_{version}.md', workflow)
+        self.assertTrue((ROOT / f"RELEASE_NOTES_{version}.md").is_file())
         self.assertIn(f"Xiaomi Camera Native {version}", (COMP / "NOTICE").read_text())
 
     def test_license_and_test_evidence(self):

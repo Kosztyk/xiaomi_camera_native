@@ -1,12 +1,17 @@
 """Integration constants."""
 
 DOMAIN = "xiaomi_camera_native"
-VERSION = "0.3.18"
+VERSION = "0.3.19"
 CONF_USER_ID = "user_id"
 CONF_PASS_TOKEN = "pass_token"
 CONF_REGION = "region"
 CONF_DEVICES = "devices"
 CONF_PROFILES = "profiles"
+CONF_ALERTS_ENABLED = "alerts_enabled"
+CONF_ALERT_INTERVAL = "alert_interval"
+MIN_ALERT_INTERVAL = 30
+MAX_ALERT_INTERVAL = 300
+DEFAULT_ALERT_INTERVAL = 30
 TARGET_MODELS = {
     "chuangmi.camera.029a02": "Mi 360 Home Security Camera 2K",
     "chuangmi.camera.021a04": "Mi 360 Home Security Camera 2K Pro",
