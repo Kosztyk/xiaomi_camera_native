@@ -2,6 +2,12 @@
 
 This document distinguishes packaging checks from functional hardware testing.
 
+## Release validation (0.3.20)
+
+[PR #10](https://github.com/Kosztyk/xiaomi_camera_native/pull/10) adds the Xiaomi Smart Camera C701 to the default four-direction controls. The [hardware report](docs/PTZ_HARDWARE_VERIFICATION_2026-12-13_079ae2.md) records the owner's observations on two units using a locally modified 0.3.19. The integration does not verify motor acknowledgements or report physical position.
+
+The release checks cover package structure, Python compilation, 135 Python tests and three JavaScript tests. An offline C701 check exercised each direction with a default profile and with the previous experimental setting both enabled and disabled. All three profiles exposed four directions. The encrypted commands decoded to the expected single steps. [Release notes](RELEASE_NOTES_0.3.20.md)
+
 ## Release validation (0.3.19)
 
 See the [source and security audit](docs/AUDIT_0.3.19.md) and [release notes](RELEASE_NOTES_0.3.19.md).

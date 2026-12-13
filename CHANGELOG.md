@@ -1,9 +1,9 @@
 # Changelog
 
-## Unreleased — Xiaomi Smart Camera C701 pan and tilt
+## 0.3.20 — Xiaomi Smart Camera C701 pan and tilt
 
 - Enable single-step pan and tilt for the **Xiaomi Smart Camera C701** (`chuangmi.camera.079ae2`) and use its consumer model name. The owner confirmed physical movement in all four directions on two units with firmware `5.3.2_0827`. [Hardware report](docs/PTZ_HARDWARE_VERIFICATION_2026-12-13_079ae2.md)
-- Keep `ipc020` horizontal pan as the only `EXPERIMENTAL_PAN_TILT_MODELS` entry. The MISS `0x112` motor command, transport negotiation, authentication and streaming behaviour are unchanged.
+- Preserve the existing MISS motor commands, video settings and optional horizontal pan for `ipc020`. Thanks to [mcaptur for PR #10](https://github.com/Kosztyk/xiaomi_camera_native/pull/10). [Release notes](RELEASE_NOTES_0.3.20.md)
 
 ## 0.3.19 — Mi Home alerts and connection reliability
 

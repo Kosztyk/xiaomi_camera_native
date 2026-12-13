@@ -1,6 +1,6 @@
 # Xiaomi Smart Camera C701 (`chuangmi.camera.079ae2`) — owner hardware report, 2026-12-13
 
-**Evidence type:** owner-reported physical PTZ movement on **two cameras**, **not independently reviewed video or camera telemetry**. The recorder timestamps below prove the movement buttons were pressed; the owner's report of observed movement is the PTZ evidence. No automated or simulated result is included.
+The owner visually confirmed movement on **two cameras**. The report was **not independently verified** through video or camera telemetry. The Home Assistant recorder timestamps identify the button presses. The owner supplied the movement observations.
 
 ## Environment
 
@@ -42,8 +42,8 @@ Home Assistant recorder timestamps of the `button.*` presses (UTC, 2026-12-13). 
 ## Limitations
 
 - Two cameras were tested, and both ran the same firmware `5.3.2_0827`; other hardware revisions and firmware versions remain unverified.
-- No independently inspectable video, command acknowledgement or position feedback was supplied. C701 firmware does not return an application acknowledgement for the MISS `0x112` motor command, so a failed step and a slow one look identical in the attributes.
-- The recorder proves the button presses; the *owner's report of observed physical movement* is the PTZ evidence.
+- The integration does not verify application-level acknowledgements for the MISS `0x112` motor command. It [reads and discards command-channel responses](../custom_components/xiaomi_camera_native/protocol/miss.py) without matching them to a movement request. This test leaves the firmware's acknowledgement behavior undetermined.
+- A `null` value for `last_ptz_error` means the integration detected no command error. Only the owner's visual observation confirmed that the camera moved.
 - Only the discrete single-step MISS controls were tested. Continuous movement, zoom, presets, calibration and position feedback are not implemented.
 - Default stream settings were unchanged for both cameras (HD, quality 2); streaming worked with them.
 

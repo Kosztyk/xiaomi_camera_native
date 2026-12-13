@@ -6,7 +6,9 @@
 
 Xiaomi Camera Native streams compatible cameras to Home Assistant over the local network. It uses **MISS over CS2** on most supported cameras and offers opt-in **TUTK LAN streaming and horizontal pan** for the China-region IMILAB outdoor PTZ camera `chuangmi.camera.ipc020`. [ipc020 setup and hardware results](docs/IPC020.md)
 
-**New in 0.3.19** — Optional [Mi Home alerts](#motion-and-person-alerts), safer account authentication and improved stream cleanup. Thanks to [victorpre for PR #9](https://github.com/Kosztyk/xiaomi_camera_native/pull/9). [Release notes](RELEASE_NOTES_0.3.19.md)
+**New in 0.3.20** — The Xiaomi Smart Camera C701 now has four single-step movement buttons and a D-pad in the camera popup. No opt-in is required. Thanks to [mcaptur for PR #10](https://github.com/Kosztyk/xiaomi_camera_native/pull/10). [Release notes](RELEASE_NOTES_0.3.20.md)
+
+**0.3.19** — Optional [Mi Home alerts](#motion-and-person-alerts), safer account authentication and improved stream cleanup. Thanks to [victorpre for PR #9](https://github.com/Kosztyk/xiaomi_camera_native/pull/9). [Release notes](RELEASE_NOTES_0.3.19.md)
 
 **0.3.18** — A closed player or timed-out snapshot now releases its camera subscription even when video has stalled. Other open viewers can continue watching. [0.3.18 release notes](RELEASE_NOTES_0.3.18.md)
 
@@ -47,7 +49,7 @@ The CS2 models in the table create their movement buttons automatically. The 2K 
 
 Kravets1996 contributed the C22 support and original round D-pad, and confirmed physical movement in all four directions on one C22 with firmware `5.1.7_0370`, a Singapore account and Home Assistant Core 2026.11.3. The test used CS2/TCP and H.265 video converted to H.264 at 720p. [PR #8](https://github.com/Kosztyk/xiaomi_camera_native/pull/8) · [Hardware report](docs/PTZ_HARDWARE_VERIFICATION_2026-11-29_060a02.md)
 
-Two Xiaomi Smart Camera C701 units (`chuangmi.camera.079ae2`) were tested on firmware `5.3.2_0827` with a Europe (`de`) account and Home Assistant Core 2026.12.2. Both cameras moved physically in all four directions from the device buttons over CS2/TCP, with H.265 source video converted to H.264 at 720p, and `last_ptz_error` stayed `null`. [Hardware report](docs/PTZ_HARDWARE_VERIFICATION_2026-12-13_079ae2.md)
+Two Xiaomi Smart Camera C701 units (`chuangmi.camera.079ae2`) were tested on firmware `5.3.2_0827` with a Europe (`de`) account and Home Assistant Core 2026.12.2. The owner visually confirmed movement in all four directions using the device buttons on both cameras. Both used CS2/TCP with H.265 video converted to H.264 at 720p. [Hardware report](docs/PTZ_HARDWARE_VERIFICATION_2026-12-13_079ae2.md)
 
 For `ipc020`, the tester confirmed H.265 source video, H.264 output, and physical left/right movement with both the device buttons and the popup on firmware `4.0.9_0102` using `v0.3.14b5`. The camera uses the same two directions in Mi Home. [ipc020 hardware evidence](docs/IPC020.md#hardware-verification)
 
