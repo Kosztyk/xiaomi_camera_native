@@ -40,11 +40,14 @@ No go2rtc process, bridge container, add-on or Xiaomi native SDK is required by 
 | Xiaomi Smart Camera C200 | `chuangmi.camera.046c04` | MISS/CS2 | Left, right, up, down | HD, quality 3 |
 | Xiaomi Smart Camera C301 | `mxiang.camera.c301` | MISS/CS2 | Left, right, up, down | Automatic, quality 0 |
 | IMILAB C22 | `chuangmi.camera.060a02` | MISS/CS2 | Left, right, up, down | HD, quality 2 |
+| Xiaomi Smart Camera C701 | `chuangmi.camera.079ae2` | MISS/CS2 | Left, right, up, down | HD, quality 2 |
 | IMILAB outdoor PTZ (China) | `chuangmi.camera.ipc020` | TUTK/UDP, opt-in | Left and right, opt-in and live-only | HD |
 
 The CS2 models in the table create their movement buttons automatically. The 2K Pro owner confirmed all four directions from the device buttons and the popup using a Europe (`de`) account on Home Assistant Core 2026.11.3. [Issue #7 field report](https://github.com/Kosztyk/xiaomi_camera_native/issues/7)
 
 Kravets1996 contributed the C22 support and original round D-pad, and confirmed physical movement in all four directions on one C22 with firmware `5.1.7_0370`, a Singapore account and Home Assistant Core 2026.11.3. The test used CS2/TCP and H.265 video converted to H.264 at 720p. [PR #8](https://github.com/Kosztyk/xiaomi_camera_native/pull/8) · [Hardware report](docs/PTZ_HARDWARE_VERIFICATION_2026-11-29_060a02.md)
+
+Two Xiaomi Smart Camera C701 units (`chuangmi.camera.079ae2`) were tested on firmware `5.3.2_0827` with a Europe (`de`) account and Home Assistant Core 2026.12.2. Both cameras moved physically in all four directions from the device buttons over CS2/TCP, with H.265 source video converted to H.264 at 720p, and `last_ptz_error` stayed `null`. [Hardware report](docs/PTZ_HARDWARE_VERIFICATION_2026-12-13_079ae2.md)
 
 For `ipc020`, the tester confirmed H.265 source video, H.264 output, and physical left/right movement with both the device buttons and the popup on firmware `4.0.9_0102` using `v0.3.14b5`. The camera uses the same two directions in Mi Home. [ipc020 hardware evidence](docs/IPC020.md#hardware-verification)
 

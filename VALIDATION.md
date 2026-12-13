@@ -88,6 +88,14 @@ The GitHub workflow also runs the `HACS Validation` and
 
 Kravets1996 tested the IMILAB C22 (`chuangmi.camera.060a02`) on firmware `5.1.7_0370` with a Singapore account and Home Assistant Core 2026.11.3. The owner observed left, right, up and down movement and live video over CS2/TCP on one camera. [C22 hardware report](docs/PTZ_HARDWARE_VERIFICATION_2026-11-29_060a02.md)
 
+Two Xiaomi Smart Camera C701 units (`chuangmi.camera.079ae2`) were tested on
+firmware `5.3.2_0827` with a Europe (`de`) account and Home Assistant Core
+2026.12.2. The owner observed left, right, up and down movement from the device
+buttons on both cameras, live video over CS2/TCP, H.265 source video converted
+to H.264 at 720p, and `last_ptz_error` `null` after every step. Recorder
+timestamps for the eight button presses are in the
+[C701 hardware report](docs/PTZ_HARDWARE_VERIFICATION_2026-12-13_079ae2.md).
+
 The owner of a **Mi 360 Home Security Camera 2K Pro** (`chuangmi.camera.021a04`)
 reported MISS/CS2 streaming with a Europe (`de`) account on Home Assistant
 Core 2026.11.3, running Home Assistant OS on a Raspberry Pi 4. After adding
