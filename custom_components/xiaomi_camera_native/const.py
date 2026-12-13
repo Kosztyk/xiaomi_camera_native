@@ -20,4 +20,5 @@ TARGET_MODELS = {
     "chuangmi.camera.046c04": "Xiaomi Smart Camera C200",
     "mxiang.camera.c301": "Xiaomi Smart Camera C301",
     "chuangmi.camera.060a02": "IMILAB C22",
+    "chuangmi.camera.079ae2": "Xiaomi Smart Camera C701",
 }

@@ -22,6 +22,7 @@ VERIFIED = {
     "chuangmi.camera.046c04",
     "mxiang.camera.c301",
     "chuangmi.camera.060a02",
+    "chuangmi.camera.079ae2",
 }
 EXPERIMENTAL = {"chuangmi.camera.ipc020"}
 
@@ -64,6 +65,7 @@ class Ip029aTests(unittest.TestCase):
         model_names = run_path(str(COMP / "const.py"))["TARGET_MODELS"]
         self.assertEqual(model_names[MI_360_2K_PRO], "Mi 360 Home Security Camera 2K Pro")
         self.assertEqual(model_names["chuangmi.camera.060a02"], "IMILAB C22")
+        self.assertEqual(model_names["chuangmi.camera.079ae2"], "Xiaomi Smart Camera C701")
 
     def test_profile_opt_in_defaults_off_and_persists_boolean(self):
         module = ast.parse((COMP / "protocol/session.py").read_text())
@@ -101,6 +103,14 @@ class Ip029aTests(unittest.TestCase):
         self.assertIn("v0.3.11", report)
         self.assertIn("one camera", report.lower())
         self.assertIn("second camera", report.lower())
+        self.assertIn("not independently", report.lower())
+
+    def test_c701_hardware_verification_report_scope(self):
+        report = (ROOT / "docs/PTZ_HARDWARE_VERIFICATION_2026-12-13_079ae2.md").read_text()
+        self.assertIn("chuangmi.camera.079ae2", report)
+        self.assertIn("5.3.2_0827", report)
+        self.assertIn("cs2+tcp", report.lower())
+        self.assertIn("two cameras", report.lower())
         self.assertIn("not independently", report.lower())
 
 

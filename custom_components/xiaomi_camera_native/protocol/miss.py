@@ -23,6 +23,7 @@ PAN_TILT_MODELS = frozenset(
         "chuangmi.camera.046c04",
         "mxiang.camera.c301",
         "chuangmi.camera.060a02",
+        "chuangmi.camera.079ae2",
     }
 )
 # No unverified models are currently enabled for opt-in PTZ experiments.
