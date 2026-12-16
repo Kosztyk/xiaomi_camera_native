@@ -4,7 +4,7 @@ import json
 import unittest
 from pathlib import Path
 
-from test_ip029a import MI_360_2K_PRO, VERIFIED
+from test_ip029a import MI_360_2K_PRO, MI_360_1080P, VERIFIED
 
 ROOT = Path(__file__).resolve().parents[1]
 COMP = ROOT / "custom_components/xiaomi_camera_native"
@@ -33,7 +33,7 @@ class ReviewerTests(unittest.TestCase):
     def test_versions(self):
         manifest = json.loads((COMP / "manifest.json").read_text())
         version = manifest["version"]
-        self.assertEqual(version, "0.3.21")
+        self.assertEqual(version, "0.3.22")
         self.assertIn(f'VERSION = "{version}"', (COMP / "const.py").read_text())
         self.assertIn('camera-controls.js?v={VERSION}', (COMP / "frontend.py").read_text())
         workflow = (ROOT / ".github/workflows/release.yml").read_text()
@@ -50,7 +50,7 @@ class ReviewerTests(unittest.TestCase):
         self.assertIn("Copyright (c) 2022 Alexey Khit", root_license)
         report = (ROOT / "docs/PTZ_HARDWARE_VERIFICATION_2026-10-24.md").read_text()
         for model in VERIFIED - {"chuangmi.camera.ip029a", MI_360_2K_PRO, "chuangmi.camera.060a02",
-                                 "chuangmi.camera.079ae2", "xiaomi.camera.c01a01"}:
+                                 "chuangmi.camera.079ae2", "xiaomi.camera.c01a01", MI_360_1080P}:
             self.assertIn(model, report)
         ip029a_report = (ROOT / "docs/PTZ_HARDWARE_VERIFICATION_2026-11-12_ip029a.md").read_text()
         self.assertIn("chuangmi.camera.ip029a", ip029a_report)
@@ -64,10 +64,18 @@ class ReviewerTests(unittest.TestCase):
         report_c01a01 = (ROOT / "docs/PTZ_HARDWARE_VERIFICATION_2026-12-16_c01a01.md").read_text()
         self.assertIn("xiaomi.camera.c01a01", report_c01a01)
         self.assertIn("one camera", report_c01a01.lower())
+        report_046a01 = (ROOT / "docs/PTZ_HARDWARE_VERIFICATION_2026-12-16_046a01.md").read_text()
+        self.assertIn("MJSXJ10CM", report_046a01)
+        self.assertIn("chuangmi.camera.046a01", report_046a01)
+        self.assertIn("4.5.6_0448", report_046a01)
+        self.assertIn("one camera", report_046a01.lower())
+        self.assertIn("https://github.com/Kosztyk/xiaomi_camera_native/issues/12", report_046a01)
         validation = (ROOT / "VALIDATION.md").read_text()
         self.assertIn("chuangmi.camera.060a02", validation)
         self.assertIn("chuangmi.camera.079ae2", validation)
         self.assertIn("xiaomi.camera.c01a01", validation)
+        self.assertIn("chuangmi.camera.046a01", validation)
+        self.assertIn("https://github.com/Kosztyk/xiaomi_camera_native/issues/12", validation)
         self.assertIn(MI_360_2K_PRO, validation)
         self.assertIn("https://github.com/Kosztyk/xiaomi_camera_native/issues/7", validation)
 

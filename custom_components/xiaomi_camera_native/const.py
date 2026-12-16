@@ -1,7 +1,7 @@
 """Integration constants."""
 
 DOMAIN = "xiaomi_camera_native"
-VERSION = "0.3.21"
+VERSION = "0.3.22"
 CONF_USER_ID = "user_id"
 CONF_PASS_TOKEN = "pass_token"
 CONF_REGION = "region"
@@ -16,6 +16,7 @@ TARGET_MODELS = {
     "chuangmi.camera.029a02": "Mi 360 Home Security Camera 2K",
     "chuangmi.camera.021a04": "Mi 360 Home Security Camera 2K Pro",
     "chuangmi.camera.ip029a": "Xiaomi Smart Camera PTZ Version 2K (China)",
+    "chuangmi.camera.046a01": "Mi 360° Camera (1080p)",
     "chuangmi.camera.ipc020": "IMILAB Outdoor PTZ N Series (TEST)",
     "chuangmi.camera.046c04": "Xiaomi Smart Camera C200",
     "xiaomi.camera.c01a01": "Xiaomi Smart Camera C300",

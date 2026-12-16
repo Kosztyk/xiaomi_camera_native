@@ -9,6 +9,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import AsyncMock, Mock, patch
 
+from test_ip029a import MI_360_1080P, _policy, load_stream_options
 from test_ipc020_horizontal_only import isolated_code
 from test_ipc020_tutk_transport import load_protocol
 
@@ -16,6 +17,46 @@ from test_ipc020_tutk_transport import load_protocol
 def protocol_module(name):
     load_protocol()
     return importlib.import_module("custom_components.xiaomi_camera_native.protocol." + name)
+
+
+class MissControlTests(unittest.IsolatedAsyncioTestCase):
+    async def test_mi_360_1080p_uses_live_or_control_only_connection(self):
+        policy = _policy()
+        session_type = isolated_code(
+            "protocol/session.py", "CameraSession",
+            ("__init__", "_uses_legacy_tutk", "supported_pan_tilt_directions", "pan_tilt"),
+            {**policy, "asyncio": asyncio, "H264StartupCache": Mock, "ENCODER_QUEUE_SIZE": 1,
+             "PAN_TILT_TIMEOUT": 5, "PAN_TILT_SETTLE_TIME": 0},
+        )
+        client_type = isolated_code(
+            "protocol/miss.py", "MissClient", ("__init__", "pan_tilt"),
+            {**policy, "struct": struct, "json": json, "encode_media": lambda key, data: data},
+        )
+        device = SimpleNamespace(model=MI_360_1080P, host="192.0.2.1")
+        options = load_stream_options().from_profile({}, model=device.model)
+        self.assertEqual((options.quality, options.transport), ("hd", "auto"))
+        for live in (True, False):
+            for operation, direction in enumerate(("left", "right", "up", "down"), 1):
+                with self.subTest(live=live, direction=direction):
+                    session = session_type(None, device, options)
+                    conn = SimpleNamespace(write_command=AsyncMock())
+                    client = client_type(conn, bytes(32))
+                    client.close = AsyncMock()
+                    if live:
+                        session.status = "streaming"
+                        session._client = client
+                    session._connect_client = AsyncMock(return_value=client)
+                    await session.pan_tilt(direction)
+                    conn.write_command.assert_awaited_once()
+                    channel, payload = conn.write_command.await_args.args
+                    self.assertEqual((channel, payload[:4]), (0x1001, struct.pack(">I", 0x112)))
+                    self.assertEqual(json.loads(payload[4:]), {"operation": operation})
+                    if live:
+                        session._connect_client.assert_not_awaited()
+                        client.close.assert_not_awaited()
+                    else:
+                        session._connect_client.assert_awaited_once_with(start_video=False)
+                        client.close.assert_awaited_once()
 
 
 class MissQualityTests(unittest.IsolatedAsyncioTestCase):
@@ -33,6 +74,7 @@ class MissQualityTests(unittest.IsolatedAsyncioTestCase):
             ("xiaomi.camera.c01a01", "3", 3),
             ("mxiang.camera.c301", "auto", 0),
             ("mxiang.camera.c301", "hd", 2),
+            (MI_360_1080P, "hd", 2),
             ("chuangmi.camera.046c04", "hd", 3),
             ("chuangmi.camera.72ac1", "hd", 3),
             ("chuangmi.camera.079ae2", "hd", 2),

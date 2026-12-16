@@ -2,6 +2,10 @@
 
 This document distinguishes packaging checks from functional hardware testing.
 
+## Release validation (0.3.22)
+
+The Mi 360° Camera (1080p) (`chuangmi.camera.046a01`) uses the existing MISS single-step controls. Offline checks cover all four directions, the device name and the unchanged HD request (quality 2). The C200 (`chuangmi.camera.046c04`) continues to use quality 3 for HD. [Release notes](RELEASE_NOTES_0.3.22.md)
+
 ## Release validation (0.3.21)
 
 [PR #11](https://github.com/Kosztyk/xiaomi_camera_native/pull/11) adds four-direction pan and tilt for the Xiaomi Smart Camera C300 (`xiaomi.camera.c01a01`). The [owner's hardware report](docs/PTZ_HARDWARE_VERIFICATION_2026-12-16_c01a01.md) covers one camera running firmware `5.1.6_1083` and a locally modified 0.3.20 integration. The owner observed movement and live video with Automatic quality over TCP.
@@ -97,6 +101,8 @@ The GitHub workflow also runs the `HACS Validation` and
 `Hassfest Validation` jobs before publishing the release.
 
 ## Hardware and runtime compatibility
+
+In [issue #12](https://github.com/Kosztyk/xiaomi_camera_native/issues/12), jeannot30-netizen reported physical movement in all four directions on one MJSXJ10CM (`chuangmi.camera.046a01`, firmware `4.5.6_0448`). The owner used the Home Assistant buttons with a locally modified v0.3.21 over CS2/TCP. The report does not establish hardware results for the popup D-pad or a particular video quality. [Hardware report](docs/PTZ_HARDWARE_VERIFICATION_2026-12-16_046a01.md)
 
 Kravets1996 tested the IMILAB C22 (`chuangmi.camera.060a02`) on firmware `5.1.7_0370` with a Singapore account and Home Assistant Core 2026.11.3. The owner observed left, right, up and down movement and live video over CS2/TCP on one camera. [C22 hardware report](docs/PTZ_HARDWARE_VERIFICATION_2026-11-29_060a02.md)
 

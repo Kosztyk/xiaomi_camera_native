@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.22 — Mi 360° Camera (1080p) pan and tilt
+
+- Enable four single-step movement buttons and the popup D-pad for MJSXJ10CM (`chuangmi.camera.046a01`). Video defaults and saved profiles stay unchanged.
+- Credit [jeannot30-netizen](https://github.com/Kosztyk/xiaomi_camera_native/issues/12) for verifying all four directions on firmware `4.5.6_0448`. [Hardware report](docs/PTZ_HARDWARE_VERIFICATION_2026-12-16_046a01.md) · [Release notes](RELEASE_NOTES_0.3.22.md)
+
 ## 0.3.21 — Xiaomi Smart Camera C300 pan, tilt and video quality
 
 - Enable four single-step movement buttons and the popup D-pad for `xiaomi.camera.c01a01`. Thanks to [WDvZ for PR #11](https://github.com/Kosztyk/xiaomi_camera_native/pull/11).

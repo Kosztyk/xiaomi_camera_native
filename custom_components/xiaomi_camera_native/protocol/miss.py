@@ -20,6 +20,7 @@ PAN_TILT_MODELS = frozenset(
         "chuangmi.camera.029a02",
         "chuangmi.camera.021a04",
         "chuangmi.camera.ip029a",
+        "chuangmi.camera.046a01",
         "chuangmi.camera.046c04",
         "xiaomi.camera.c01a01",
         "mxiang.camera.c301",

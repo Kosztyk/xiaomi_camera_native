@@ -14,10 +14,12 @@ from runpy import run_path
 ROOT = Path(__file__).resolve().parents[1]
 COMP = ROOT / "custom_components/xiaomi_camera_native"
 MI_360_2K_PRO = "chuangmi.camera.021a04"
+MI_360_1080P = "chuangmi.camera.046a01"
 VERIFIED = {
     "chuangmi.camera.029a02",
     MI_360_2K_PRO,
     "chuangmi.camera.ip029a",
+    MI_360_1080P,
     "chuangmi.camera.046c04",
     "mxiang.camera.c301",
     "xiaomi.camera.c01a01",
@@ -77,8 +79,9 @@ class Ip029aTests(unittest.TestCase):
             self.assertFalse(allow(model))
             self.assertFalse(allow(model, experimental_enabled=True))
 
-    def test_2k_pro_uses_the_consumer_model_name(self):
+    def test_cameras_use_the_consumer_model_name(self):
         model_names = run_path(str(COMP / "const.py"))["TARGET_MODELS"]
+        self.assertEqual(model_names[MI_360_1080P], "Mi 360° Camera (1080p)")
         self.assertEqual(model_names[MI_360_2K_PRO], "Mi 360 Home Security Camera 2K Pro")
         self.assertEqual(model_names["chuangmi.camera.060a02"], "IMILAB C22")
         self.assertEqual(model_names["chuangmi.camera.079ae2"], "Xiaomi Smart Camera C701")
