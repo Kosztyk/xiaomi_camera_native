@@ -7,6 +7,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import AsyncMock, Mock
 
+from test_ip029a import load_stream_options
 from test_ipc020_horizontal_only import COMP, IPC020, isolated_code
 
 
@@ -34,16 +35,11 @@ class AlertOptionsTests(unittest.IsolatedAsyncioTestCase):
             NumberSelectorConfig=dict,
             NumberSelectorMode=SimpleNamespace(BOX="box"),
         )
-        stream_defaults = dict(
-            host="", auto_update_ip=True, transport="auto", quality="hd",
-            video_mode="h264", height=720, idle_timeout=30,
-            experimental_legacy_tutk=False, experimental_pan_tilt=False,
-        )
         env = {
             **run_path(str(COMP / "const.py")),
             "vol": vol, "selector": selector, "ipaddress": ipaddress,
-            "StreamOptions": SimpleNamespace(from_profile=lambda p: stream_defaults | p),
-            "asdict": lambda obj: obj if isinstance(obj, dict) else asdict(obj),
+            "StreamOptions": load_stream_options(),
+            "asdict": asdict,
             "parse_h264_height": int, "H264_HEIGHTS": {720: "720p"},
             "EXPERIMENTAL_PAN_TILT_MODELS": {IPC020},
         }
@@ -66,6 +62,25 @@ class AlertOptionsTests(unittest.IsolatedAsyncioTestCase):
         )
         self.flow.async_create_entry = lambda **result: result
         self.flow.async_show_form = lambda **result: result
+
+    async def test_quality_defaults_and_saved_choices_round_trip(self):
+        entry = self.flow.config_entry
+        for model, default in (
+            ("xiaomi.camera.c01a01", "auto"),
+            ("mxiang.camera.c301", "auto"),
+            ("chuangmi.camera.046c04", "hd"),
+        ):
+            with self.subTest(model=model):
+                entry.data["devices"][0]["model"] = model
+                entry.options = {"profiles": {"a": {"height": 720}}}
+                await self.flow.async_step_profile()
+                self.assertEqual(self.defaults["quality"], default)
+                for choice in ("hd", "2", "3", "sd", "auto"):
+                    saved = await self.flow.async_step_profile({"quality": choice})
+                    entry.options = saved["data"]
+                    self.assertEqual(entry.options["profiles"]["a"]["quality"], choice)
+                    await self.flow.async_step_profile()
+                    self.assertEqual(self.defaults["quality"], choice)
 
     async def test_old_profile_starts_disabled_and_round_trips_independently(self):
         result = await self.flow.async_step_profile()

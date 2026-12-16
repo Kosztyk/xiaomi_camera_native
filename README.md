@@ -6,7 +6,9 @@
 
 Xiaomi Camera Native streams compatible cameras to Home Assistant over the local network. It uses **MISS over CS2** on most supported cameras and offers opt-in **TUTK LAN streaming and horizontal pan** for the China-region IMILAB outdoor PTZ camera `chuangmi.camera.ipc020`. [ipc020 setup and hardware results](docs/IPC020.md)
 
-**New in 0.3.20** — The Xiaomi Smart Camera C701 now has four single-step movement buttons and a D-pad in the camera popup. No opt-in is required. Thanks to [mcaptur for PR #10](https://github.com/Kosztyk/xiaomi_camera_native/pull/10). [Release notes](RELEASE_NOTES_0.3.20.md)
+**New in 0.3.21** — The Xiaomi Smart Camera C300 (`xiaomi.camera.c01a01`) gains four movement buttons and a popup D-pad. Camera quality defaults to Automatic, and selecting HD requests quality 3. Thanks to [WDvZ for PR #11](https://github.com/Kosztyk/xiaomi_camera_native/pull/11). [Release notes](RELEASE_NOTES_0.3.21.md)
+
+**0.3.20** — The Xiaomi Smart Camera C701 now has four single-step movement buttons and a D-pad in the camera popup. No opt-in is required. Thanks to [mcaptur for PR #10](https://github.com/Kosztyk/xiaomi_camera_native/pull/10). [Release notes](RELEASE_NOTES_0.3.20.md)
 
 **0.3.19** — Optional [Mi Home alerts](#motion-and-person-alerts), safer account authentication and improved stream cleanup. Thanks to [victorpre for PR #9](https://github.com/Kosztyk/xiaomi_camera_native/pull/9). [Release notes](RELEASE_NOTES_0.3.19.md)
 
@@ -135,7 +137,7 @@ Open **Settings → Devices & services → Xiaomi Camera Native → Options → 
 | Alert polling interval | 30 seconds | Choose 30–300 seconds. Only applies when alerts are enabled. |
 | Automatically update camera IP | Enabled | Recover a changed address from matching router trackers or Xiaomi cloud discovery, and save it after a successful connection. |
 | CS2 transport | Automatic | Accept the camera's negotiated UDP or TCP transport; manual choices are also available. |
-| Camera quality | HD; Automatic for C301 | Select the camera's own stream quality. |
+| Camera quality | Automatic for C300 and C301, HD for other models | On the C300 (`xiaomi.camera.c01a01`), Automatic requests quality 0 and HD requests quality 3. Explicit numeric choices keep their selected value. |
 | Video output | H.264 | Convert to H.264, or preserve the original encoded video. |
 | Maximum H.264 height | 720p | Choose 360p, 720p, 1080p or 2160p. |
 | Disconnect after no viewers | 30 seconds | Idle timeout, configurable from 10 to 300 seconds. |
@@ -275,7 +277,7 @@ Camera attributes include:
 | CS2 handshake timeout | Check the camera address, LAN reachability and transport. Close competing camera viewers during the first test. |
 | `ipc020` provisioning fails with code `-6` | Enable **Use TUTK LAN transport (ipc020)**. See the [ipc020 guide](docs/IPC020.md#troubleshooting) for the next diagnostic fields. |
 | Missing or poor-quality C200 video | Try HD or explicit Quality 3. |
-| C300 or C301 does not produce video | Start with Automatic camera quality. On C300, select CS2 transport TCP if Automatic stalls on UDP before falling back to TCP. |
+| C300 or C301 does not produce video | Start with **Automatic** camera quality. If your C300 has **Quality 2** saved, switch to **Automatic** or **HD**. If the UDP stream stalls, select **TCP** under CS2 transport. |
 | Snapshot returns HTTP 500 | Check `last_snapshot_error`. If it says the snapshot timed out, open live view and retry once `frames_received` advances. A successful snapshot clears the error. If the camera is reconnecting, check the session log for a CS2 handshake timeout or a camera credential rejection. |
 | H.264 conversion fails | Confirm FFmpeg includes `libx264`, or try Original output. |
 | High CPU usage | Lower the H.264 height, close unused live views, or use Original when your playback client supports it. |

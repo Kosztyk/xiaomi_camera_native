@@ -99,7 +99,12 @@ class MissClient:
 
     async def start_media(self, model: str, quality: str) -> None:
         if quality == "hd":
-            value = 3 if model in {"chuangmi.camera.046c04", "chuangmi.camera.72ac1"} else 2
+            hd_quality_3 = {
+                "chuangmi.camera.046c04",
+                "chuangmi.camera.72ac1",
+                "xiaomi.camera.c01a01",
+            }
+            value = 3 if model in hd_quality_3 else 2
         elif quality in {"auto", "sd"}:
             value = 0 if quality == "auto" else 1
         elif quality in {"0", "1", "2", "3", "4", "5"}:

@@ -10,6 +10,8 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import AsyncMock, Mock
 
+from test_ip029a import load_stream_options
+
 COMP = Path(__file__).resolve().parents[1] / "custom_components/xiaomi_camera_native"
 
 
@@ -52,7 +54,8 @@ class AlertStartupTests(unittest.IsolatedAsyncioTestCase):
             dataclass=dataclass, deepcopy=deepcopy, _LOGGER=logging.getLogger(__name__),
             async_create_clientsession=Mock(), DummyCookieJar=Mock(), XiaomiCloud=lambda *_: cloud,
             CameraAddressResolver=Mock(), CameraDevice=SimpleNamespace, get_ffmpeg_manager=Mock(),
-            StreamOptions=Mock(), CameraSession=lambda cloud, dev, *a, **kw: SimpleNamespace(device=dev),
+            StreamOptions=load_stream_options(),
+            CameraSession=lambda cloud, dev, opts, *a, **kw: SimpleNamespace(device=dev, options=opts),
             LoopbackServer=lambda _: SimpleNamespace(start=AsyncMock(), close=AsyncMock()),
             async_register_frontend=AsyncMock(), DetectionCoordinator=self.coordinator,
             PLATFORMS=["camera", "button", "sensor", "binary_sensor"],
@@ -82,6 +85,29 @@ class AlertStartupTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(await asyncio.wait_for(self.env["async_setup_entry"](self.hass, self.entry), 1))
         await asyncio.sleep(0)
         return self.entry.runtime_data.detection
+
+    async def test_startup_respects_per_camera_quality_and_saved_overrides(self):
+        self.entry.data["devices"] = [
+            {"did": "a", "model": "xiaomi.camera.c01a01"},
+            {"did": "b", "model": "mxiang.camera.c301"},
+            {"did": "c", "model": "chuangmi.camera.079ae2"},
+            {"did": "d", "model": "xiaomi.camera.c01a01"},
+            {"did": "e", "model": "xiaomi.camera.c01a01"},
+        ]
+        self.entry.options["profiles"] = {
+            "a": {"transport": "tcp"},
+            "d": {"quality": "hd"},
+            "e": {"quality": "2"},
+        }
+        before = deepcopy(self.entry.options)
+        await self.start()
+        sessions = self.entry.runtime_data.sessions
+        self.assertEqual(
+            {did: session.options.quality for did, session in sessions.items()},
+            {"a": "auto", "b": "auto", "c": "hd", "d": "hd", "e": "2"},
+        )
+        self.assertEqual(sessions["a"].options.transport, "tcp")
+        self.assertEqual(self.entry.options, before)
 
     async def test_upgrade_does_not_poll_by_default(self):
         self.assertEqual(await self.start(), [])

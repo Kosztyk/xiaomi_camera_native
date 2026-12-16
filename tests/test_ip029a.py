@@ -10,7 +10,6 @@ import unittest
 from dataclasses import dataclass
 from pathlib import Path
 from runpy import run_path
-from typing import Any, Mapping
 
 ROOT = Path(__file__).resolve().parents[1]
 COMP = ROOT / "custom_components/xiaomi_camera_native"
@@ -46,6 +45,22 @@ def _policy():
     return namespace
 
 
+def load_stream_options():
+    """Run the actual profile parser without importing Home Assistant or crypto."""
+    module = ast.parse((COMP / "protocol/session.py").read_text())
+    module.body = [
+        node for node in module.body
+        if getattr(node, "module", None) == "__future__"
+        or getattr(node, "name", None) in {"StreamOptions", "parse_h264_height"}
+        or (isinstance(node, ast.Assign) and any(
+            getattr(target, "id", None) == "H264_HEIGHTS" for target in node.targets
+        ))
+    ]
+    namespace = {"dataclass": dataclass}
+    exec(compile(module, "stream-options", "exec"), namespace)
+    return namespace["StreamOptions"]
+
+
 class Ip029aTests(unittest.TestCase):
     def test_verified_models_and_one_opt_in_test_model(self):
         ns = _policy()
@@ -70,18 +85,7 @@ class Ip029aTests(unittest.TestCase):
         self.assertEqual(model_names["xiaomi.camera.c01a01"], "Xiaomi Smart Camera C300")
 
     def test_profile_opt_in_defaults_off_and_persists_boolean(self):
-        module = ast.parse((COMP / "protocol/session.py").read_text())
-        cls = next(n for n in module.body if isinstance(n, ast.ClassDef) and n.name == "StreamOptions")
-        future = ast.ImportFrom(module="__future__", names=[ast.alias(name="annotations")], level=0)
-        script = compile(ast.fix_missing_locations(ast.Module(body=[future, cls], type_ignores=[])), "stream-options", "exec")
-        namespace = {
-            "dataclass": dataclass,
-            "Any": Any,
-            "Mapping": Mapping,
-            "parse_h264_height": int,
-        }
-        exec(script, namespace)
-        options = namespace["StreamOptions"]
+        options = load_stream_options()
         self.assertIs(options.from_profile({}).experimental_pan_tilt, False)
         self.assertIs(options.from_profile({"experimental_pan_tilt": True}).experimental_pan_tilt, True)
         self.assertIs(options.from_profile({"experimental_pan_tilt": False}).experimental_pan_tilt, False)
@@ -115,11 +119,7 @@ class Ip029aTests(unittest.TestCase):
         self.assertIn("two cameras", report.lower())
         self.assertIn("not independently", report.lower())
 
-    def test_c300_default_auto_quality_and_report_scope(self):
-        init_source = (COMP / "__init__.py").read_text()
-        flow_source = (COMP / "config_flow.py").read_text()
-        self.assertIn('"xiaomi.camera.c01a01"', init_source)
-        self.assertIn('"xiaomi.camera.c01a01"', flow_source)
+    def test_c300_hardware_verification_report_scope(self):
         report = (ROOT / "docs/PTZ_HARDWARE_VERIFICATION_2026-12-16_c01a01.md").read_text()
         self.assertIn("xiaomi.camera.c01a01", report)
         self.assertIn("cs2+tcp", report.lower())

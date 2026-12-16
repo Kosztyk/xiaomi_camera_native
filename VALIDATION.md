@@ -2,6 +2,12 @@
 
 This document distinguishes packaging checks from functional hardware testing.
 
+## Release validation (0.3.21)
+
+[PR #11](https://github.com/Kosztyk/xiaomi_camera_native/pull/11) adds four-direction pan and tilt for the Xiaomi Smart Camera C300 (`xiaomi.camera.c01a01`). The [owner's hardware report](docs/PTZ_HARDWARE_VERIFICATION_2026-12-16_c01a01.md) covers one camera running firmware `5.1.6_1083` and a locally modified 0.3.20 integration. The owner observed movement and live video with Automatic quality over TCP.
+
+Offline regression tests check the effective quality for default and saved camera profiles. The C300 and C301 default to Automatic (0). On this C300, HD requests quality 3 and an explicit Quality 2 still requests 2. The HD mapping follows [go2rtc's hardware test on the same model](https://github.com/AlexxIT/go2rtc/pull/2649). [Release notes](RELEASE_NOTES_0.3.21.md)
+
 ## Release validation (0.3.20)
 
 [PR #10](https://github.com/Kosztyk/xiaomi_camera_native/pull/10) adds the Xiaomi Smart Camera C701 to the default four-direction controls. The [hardware report](docs/PTZ_HARDWARE_VERIFICATION_2026-12-13_079ae2.md) records the owner's observations on two units using a locally modified 0.3.19. The integration does not verify motor acknowledgements or report physical position.

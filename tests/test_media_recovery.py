@@ -3,6 +3,7 @@
 import asyncio
 from contextlib import suppress
 import importlib
+import json
 import struct
 from types import SimpleNamespace
 import unittest
@@ -15,6 +16,34 @@ from test_ipc020_tutk_transport import load_protocol
 def protocol_module(name):
     load_protocol()
     return importlib.import_module("custom_components.xiaomi_camera_native.protocol." + name)
+
+
+class MissQualityTests(unittest.IsolatedAsyncioTestCase):
+    async def test_start_media_requests_the_effective_camera_quality(self):
+        # Inspect the command just before encryption, without a network connection.
+        client_type = isolated_code(
+            "protocol/miss.py", "MissClient", ("__init__", "start_media"),
+            {"struct": struct, "json": json, "encode_media": lambda key, data: data},
+        )
+        for model, choice, expected in (
+            ("xiaomi.camera.c01a01", "auto", 0),
+            ("xiaomi.camera.c01a01", "hd", 3),
+            ("xiaomi.camera.c01a01", "sd", 1),
+            ("xiaomi.camera.c01a01", "2", 2),
+            ("xiaomi.camera.c01a01", "3", 3),
+            ("mxiang.camera.c301", "auto", 0),
+            ("mxiang.camera.c301", "hd", 2),
+            ("chuangmi.camera.046c04", "hd", 3),
+            ("chuangmi.camera.72ac1", "hd", 3),
+            ("chuangmi.camera.079ae2", "hd", 2),
+        ):
+            with self.subTest(model=model, choice=choice):
+                conn = SimpleNamespace(write_command=AsyncMock())
+                await client_type(conn, bytes(32)).start_media(model, choice)
+                conn.write_command.assert_awaited_once()
+                channel, payload = conn.write_command.await_args.args
+                self.assertEqual((channel, payload[:4]), (0x1001, struct.pack(">I", 0x102)))
+                self.assertEqual(json.loads(payload[4:])["videoquality"], expected)
 
 
 class SnapshotTests(unittest.IsolatedAsyncioTestCase):

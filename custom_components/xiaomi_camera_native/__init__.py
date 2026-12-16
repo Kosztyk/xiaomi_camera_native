@@ -108,11 +108,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     profiles = entry.options.get(CONF_PROFILES, {})
     for raw in entry.data[CONF_DEVICES]:
         device = CameraDevice(**raw)
-        profile = {
-            "quality": "auto" if device.model in {"mxiang.camera.c301", "xiaomi.camera.c01a01"} else "hd",
-            **profiles.get(device.did, {}),
-        }
-        options = StreamOptions.from_profile(profile)
+        options = StreamOptions.from_profile(profiles.get(device.did, {}), model=device.model)
         sessions[device.did] = CameraSession(
             cloud,
             device,

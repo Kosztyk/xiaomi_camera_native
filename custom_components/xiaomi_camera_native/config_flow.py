@@ -277,11 +277,7 @@ class XiaomiCameraOptionsFlow(config_entries.OptionsFlow):
         interval = profile.get(CONF_ALERT_INTERVAL, DEFAULT_ALERT_INTERVAL)
         current = asdict(
             StreamOptions.from_profile(
-                {
-                    "host": device["host"],
-                    "quality": "auto" if device["model"] in {"mxiang.camera.c301", "xiaomi.camera.c01a01"} else "hd",
-                    **profile,
-                }
+                {"host": device["host"], **profile}, model=device["model"]
             )
         )
         errors = {}

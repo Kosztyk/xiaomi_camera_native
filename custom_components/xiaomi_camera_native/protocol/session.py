@@ -68,9 +68,11 @@ class StreamOptions:
     experimental_legacy_tutk: bool = False
 
     @classmethod
-    def from_profile(cls, profile: Mapping[str, Any]) -> StreamOptions:
-        """Read legacy saved string heights without passing strings to FFmpeg."""
+    def from_profile(cls, profile: Mapping[str, Any], *, model: str = "") -> StreamOptions:
+        """Apply model defaults only where the saved profile has no preference."""
         values = {key: value for key, value in profile.items() if key in cls.__dataclass_fields__}
+        if model in {"mxiang.camera.c301", "xiaomi.camera.c01a01"}:
+            values.setdefault("quality", "auto")
         if "height" in values:
             try:
                 values["height"] = parse_h264_height(values["height"])

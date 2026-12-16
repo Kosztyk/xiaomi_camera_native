@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.21 — Xiaomi Smart Camera C300 pan, tilt and video quality
+
+- Enable four single-step movement buttons and the popup D-pad for `xiaomi.camera.c01a01`. Thanks to [WDvZ for PR #11](https://github.com/Kosztyk/xiaomi_camera_native/pull/11).
+- Default the C300 to Automatic (quality 0), matching the C301. Map new and saved C300 HD selections to quality 3. Preserve explicit numeric choices and add regression tests for defaults and saved profiles. [Release notes](RELEASE_NOTES_0.3.21.md)
+
 ## 0.3.20 — Xiaomi Smart Camera C701 pan and tilt
 
 - Enable single-step pan and tilt for the **Xiaomi Smart Camera C701** (`chuangmi.camera.079ae2`) and use its consumer model name. The owner confirmed physical movement in all four directions on two units with firmware `5.3.2_0827`. [Hardware report](docs/PTZ_HARDWARE_VERIFICATION_2026-12-13_079ae2.md)
