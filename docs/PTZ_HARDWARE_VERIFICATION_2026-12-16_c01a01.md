@@ -5,7 +5,7 @@
 ## Environment
 
 - Camera: **Xiaomi Smart Camera C300** (`xiaomi.camera.c01a01`), one unit.
-- Camera firmware: not exposed in Home Assistant device registry (`sw_version: null`).
+- Camera firmware: `5.1.6_1083` (as reported by Xiaomi Home).
 - Xiaomi account region: **Singapore (`sg`)** (South Africa account routed to `sg`).
 - Home Assistant Core **2026.12.2** (Home Assistant Container, `aarch64`, Python `3.14.10`, Raspberry Pi 3 Model B/B+ `1 GB` RAM).
 - Xiaomi Camera Native **v0.3.20**, with `xiaomi.camera.c01a01` added locally to `PAN_TILT_MODELS`, `TARGET_MODELS`, and `auto` default quality — no changes to the MISS `0x112` motor command path.
@@ -41,7 +41,7 @@ Home Assistant recorder timestamps of the `button.*` presses (UTC, 2026-12-16). 
 
 ## Limitations
 
-- Only one camera of this model was tested, and its firmware string was not reported by the Home Assistant device registry; other hardware revisions and firmware versions remain unverified.
+- Only one camera of this model was tested, with firmware `5.1.6_1083`; other hardware revisions and firmware versions remain unverified.
 - The integration does not verify application-level acknowledgements for the MISS `0x112` motor command. It [reads and discards command-channel responses](../custom_components/xiaomi_camera_native/protocol/miss.py) without matching them to a movement request. This test leaves the firmware's acknowledgement behavior undetermined.
 - A `null` value for `last_ptz_error` means the integration detected no command error. Only the owner's visual observation confirmed that the camera moved.
 - Only the discrete single-step MISS controls were tested. Continuous movement, zoom, presets, calibration and position feedback are not implemented.
