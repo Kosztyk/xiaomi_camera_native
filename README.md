@@ -118,7 +118,7 @@ Choose the region where the cameras are registered:
 | Singapore | `sg` |
 | United States | `us` |
 
-For a European Mi Home account, select **Europe (`de`)**. Selecting another region can result in an empty or incomplete camera list.
+For a European Mi Home account, select **Europe (`de`)**, and for a South African account select **Singapore (`sg`)**. Selecting another region can result in an empty or incomplete camera list.
 
 You can also select **Use an existing Mi Home account credential** and supply your numeric Xiaomi account ID and account **passToken**. If migrating from go2rtc, this is the account credential under its `xiaomi:` configuration section. It is different from an individual camera's 32-character device token.
 
