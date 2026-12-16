@@ -279,7 +279,7 @@ class XiaomiCameraOptionsFlow(config_entries.OptionsFlow):
             StreamOptions.from_profile(
                 {
                     "host": device["host"],
-                    "quality": "auto" if device["model"] == "mxiang.camera.c301" else "hd",
+                    "quality": "auto" if device["model"] in {"mxiang.camera.c301", "xiaomi.camera.c01a01"} else "hd",
                     **profile,
                 }
             )

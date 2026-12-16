@@ -102,6 +102,15 @@ to H.264 at 720p, and `last_ptz_error` `null` after every step. Recorder
 timestamps for the eight button presses are in the
 [C701 hardware report](docs/PTZ_HARDWARE_VERIFICATION_2026-12-13_079ae2.md).
 
+One Xiaomi Smart Camera C300 (`xiaomi.camera.c01a01`) was tested with a
+Singapore (`sg`) account on Home Assistant Core 2026.12.2 (Raspberry Pi 3
+Container). The owner confirmed live H.265 video with `quality: auto`,
+`transport: tcp` (`cs2+tcp`), and `video_mode: original` (no FFmpeg
+transcoding), as well as physical left, right, up and down movement via the
+popup D-pad with `last_ptz_error` `null`. Recorder timestamps for the eight
+button presses are in the
+[C300 hardware report](docs/PTZ_HARDWARE_VERIFICATION_2026-12-16_c01a01.md).
+
 The owner of a **Mi 360 Home Security Camera 2K Pro** (`chuangmi.camera.021a04`)
 reported MISS/CS2 streaming with a Europe (`de`) account on Home Assistant
 Core 2026.11.3, running Home Assistant OS on a Raspberry Pi 4. After adding

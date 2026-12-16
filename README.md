@@ -40,6 +40,7 @@ No go2rtc process, bridge container, add-on or Xiaomi native SDK is required by 
 | Mi 360 Home Security Camera 2K Pro | `chuangmi.camera.021a04` | MISS/CS2 | Left, right, up, down | HD, quality 2 |
 | Xiaomi Smart Camera PTZ Version 2K (China) | `chuangmi.camera.ip029a` | MISS/CS2 | Left, right, up, down | HD, quality 2 |
 | Xiaomi Smart Camera C200 | `chuangmi.camera.046c04` | MISS/CS2 | Left, right, up, down | HD, quality 3 |
+| Xiaomi Smart Camera C300 | `xiaomi.camera.c01a01` | MISS/CS2 | Left, right, up, down | Automatic, quality 0 |
 | Xiaomi Smart Camera C301 | `mxiang.camera.c301` | MISS/CS2 | Left, right, up, down | Automatic, quality 0 |
 | IMILAB C22 | `chuangmi.camera.060a02` | MISS/CS2 | Left, right, up, down | HD, quality 2 |
 | Xiaomi Smart Camera C701 | `chuangmi.camera.079ae2` | MISS/CS2 | Left, right, up, down | HD, quality 2 |
@@ -50,6 +51,8 @@ The CS2 models in the table create their movement buttons automatically. The 2K 
 Kravets1996 contributed the C22 support and original round D-pad, and confirmed physical movement in all four directions on one C22 with firmware `5.1.7_0370`, a Singapore account and Home Assistant Core 2026.11.3. The test used CS2/TCP and H.265 video converted to H.264 at 720p. [PR #8](https://github.com/Kosztyk/xiaomi_camera_native/pull/8) · [Hardware report](docs/PTZ_HARDWARE_VERIFICATION_2026-11-29_060a02.md)
 
 Two Xiaomi Smart Camera C701 units (`chuangmi.camera.079ae2`) were tested on firmware `5.3.2_0827` with a Europe (`de`) account and Home Assistant Core 2026.12.2. The owner visually confirmed movement in all four directions using the device buttons on both cameras. Both used CS2/TCP with H.265 video converted to H.264 at 720p. [Hardware report](docs/PTZ_HARDWARE_VERIFICATION_2026-12-13_079ae2.md)
+
+One Xiaomi Smart Camera C300 (`xiaomi.camera.c01a01`) was tested with a Singapore (`sg`) account on Home Assistant Core 2026.12.2 (Raspberry Pi 3 Container). The owner visually confirmed movement in all four directions using the popup D-pad while streaming with `Automatic` quality (`0`), explicit `CS2 transport: TCP` (`cs2+tcp`), and `Video output: Original` (H.265 pass-through without FFmpeg transcoding). [Hardware report](docs/PTZ_HARDWARE_VERIFICATION_2026-12-16_c01a01.md)
 
 For `ipc020`, the tester confirmed H.265 source video, H.264 output, and physical left/right movement with both the device buttons and the popup on firmware `4.0.9_0102` using `v0.3.14b5`. The camera uses the same two directions in Mi Home. [ipc020 hardware evidence](docs/IPC020.md#hardware-verification)
 
@@ -115,7 +118,7 @@ Choose the region where the cameras are registered:
 | Singapore | `sg` |
 | United States | `us` |
 
-For a European Mi Home account, select **Europe (`de`)**. Selecting another region can result in an empty or incomplete camera list.
+For a European Mi Home account, select **Europe (`de`)**, and for a South African account select **Singapore (`sg`)**. Selecting another region can result in an empty or incomplete camera list.
 
 You can also select **Use an existing Mi Home account credential** and supply your numeric Xiaomi account ID and account **passToken**. If migrating from go2rtc, this is the account credential under its `xiaomi:` configuration section. It is different from an individual camera's 32-character device token.
 
@@ -272,7 +275,7 @@ Camera attributes include:
 | CS2 handshake timeout | Check the camera address, LAN reachability and transport. Close competing camera viewers during the first test. |
 | `ipc020` provisioning fails with code `-6` | Enable **Use TUTK LAN transport (ipc020)**. See the [ipc020 guide](docs/IPC020.md#troubleshooting) for the next diagnostic fields. |
 | Missing or poor-quality C200 video | Try HD or explicit Quality 3. |
-| C301 does not produce video | Start with Automatic camera quality. |
+| C300 or C301 does not produce video | Start with Automatic camera quality. On C300, select CS2 transport TCP if Automatic stalls on UDP before falling back to TCP. |
 | Snapshot returns HTTP 500 | Check `last_snapshot_error`. If it says the snapshot timed out, open live view and retry once `frames_received` advances. A successful snapshot clears the error. If the camera is reconnecting, check the session log for a CS2 handshake timeout or a camera credential rejection. |
 | H.264 conversion fails | Confirm FFmpeg includes `libx264`, or try Original output. |
 | High CPU usage | Lower the H.264 height, close unused live views, or use Original when your playback client supports it. |

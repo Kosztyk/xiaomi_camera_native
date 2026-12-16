@@ -18,6 +18,7 @@ TARGET_MODELS = {
     "chuangmi.camera.ip029a": "Xiaomi Smart Camera PTZ Version 2K (China)",
     "chuangmi.camera.ipc020": "IMILAB Outdoor PTZ N Series (TEST)",
     "chuangmi.camera.046c04": "Xiaomi Smart Camera C200",
+    "xiaomi.camera.c01a01": "Xiaomi Smart Camera C300",
     "mxiang.camera.c301": "Xiaomi Smart Camera C301",
     "chuangmi.camera.060a02": "IMILAB C22",
     "chuangmi.camera.079ae2": "Xiaomi Smart Camera C701",
