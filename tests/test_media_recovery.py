@@ -9,7 +9,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import AsyncMock, Mock, patch
 
-from test_ip029a import MI_360_1080P, _policy, load_stream_options
+from test_ip029a import MI_360_1080P, PTZ_SE_PLUS, _policy, load_stream_options
 from test_ipc020_horizontal_only import isolated_code
 from test_ipc020_tutk_transport import load_protocol
 
@@ -21,6 +21,12 @@ def protocol_module(name):
 
 class MissControlTests(unittest.IsolatedAsyncioTestCase):
     async def test_mi_360_1080p_uses_live_or_control_only_connection(self):
+        await self._check_pan_tilt(MI_360_1080P)
+
+    async def test_se_plus_uses_live_or_control_only_connection(self):
+        await self._check_pan_tilt(PTZ_SE_PLUS)
+
+    async def _check_pan_tilt(self, model):
         policy = _policy()
         session_type = isolated_code(
             "protocol/session.py", "CameraSession",
@@ -32,7 +38,7 @@ class MissControlTests(unittest.IsolatedAsyncioTestCase):
             "protocol/miss.py", "MissClient", ("__init__", "pan_tilt"),
             {**policy, "struct": struct, "json": json, "encode_media": lambda key, data: data},
         )
-        device = SimpleNamespace(model=MI_360_1080P, host="192.0.2.1")
+        device = SimpleNamespace(model=model, host="192.0.2.1")
         options = load_stream_options().from_profile({}, model=device.model)
         self.assertEqual((options.quality, options.transport), ("hd", "auto"))
         for live in (True, False):
@@ -75,6 +81,7 @@ class MissQualityTests(unittest.IsolatedAsyncioTestCase):
             ("mxiang.camera.c301", "auto", 0),
             ("mxiang.camera.c301", "hd", 2),
             (MI_360_1080P, "hd", 2),
+            (PTZ_SE_PLUS, "hd", 2),
             ("chuangmi.camera.046c04", "hd", 3),
             ("chuangmi.camera.72ac1", "hd", 3),
             ("chuangmi.camera.079ae2", "hd", 2),

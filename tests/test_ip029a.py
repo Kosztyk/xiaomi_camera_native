@@ -15,10 +15,12 @@ ROOT = Path(__file__).resolve().parents[1]
 COMP = ROOT / "custom_components/xiaomi_camera_native"
 MI_360_2K_PRO = "chuangmi.camera.021a04"
 MI_360_1080P = "chuangmi.camera.046a01"
+PTZ_SE_PLUS = "chuangmi.camera.026c02"
 VERIFIED = {
     "chuangmi.camera.029a02",
     MI_360_2K_PRO,
     "chuangmi.camera.ip029a",
+    PTZ_SE_PLUS,
     MI_360_1080P,
     "chuangmi.camera.046c04",
     "mxiang.camera.c301",
@@ -75,12 +77,17 @@ class Ip029aTests(unittest.TestCase):
         for model in VERIFIED:
             for old_switch in (False, True, "true", 1):
                 self.assertTrue(allow(model, experimental_enabled=old_switch))
-        for model in ("", "random.camera", "chuangmi.camera.ipc019", "chuangmi.camera.039c01"):
-            self.assertFalse(allow(model))
-            self.assertFalse(allow(model, experimental_enabled=True))
+        for model in (
+            "", "random.camera", "chuangmi.camera.ipc019", "chuangmi.camera.039c01",
+            "chuangmi.camera.ip026c", "chuangmi.camera.026c01", "chuangmi.camera.026c02x",
+        ):
+            with self.subTest(model=model):
+                self.assertFalse(allow(model))
+                self.assertFalse(allow(model, experimental_enabled=True))
 
     def test_cameras_use_the_consumer_model_name(self):
         model_names = run_path(str(COMP / "const.py"))["TARGET_MODELS"]
+        self.assertEqual(model_names[PTZ_SE_PLUS], "Xiaomi Smart Camera PTZ Version SE+ (China)")
         self.assertEqual(model_names[MI_360_1080P], "Mi 360° Camera (1080p)")
         self.assertEqual(model_names[MI_360_2K_PRO], "Mi 360 Home Security Camera 2K Pro")
         self.assertEqual(model_names["chuangmi.camera.060a02"], "IMILAB C22")

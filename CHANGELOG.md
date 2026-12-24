@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.23 — Xiaomi Smart Camera PTZ Version SE+ pan and tilt
+
+- Enable four single-step movement buttons and the popup D-pad for `chuangmi.camera.026c02`. Keep existing stream defaults and saved settings.
+- Thanks to [abonyi91](https://github.com/Kosztyk/xiaomi_camera_native/issues/13#issuecomment-8040393036) for testing the SE+ on firmware `4.6.0_0445`. [Hardware report](docs/PTZ_HARDWARE_VERIFICATION_2026-12-24_026c02.md) · [Release notes](RELEASE_NOTES_0.3.23.md)
+
 ## 0.3.22 — Mi 360° Camera (1080p) pan and tilt
 
 - Enable four single-step movement buttons and the popup D-pad for MJSXJ10CM (`chuangmi.camera.046a01`). Video defaults and saved profiles stay unchanged.

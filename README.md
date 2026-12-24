@@ -6,7 +6,9 @@
 
 Xiaomi Camera Native streams compatible cameras to Home Assistant over the local network. It uses **MISS over CS2** on most supported cameras and offers opt-in **TUTK LAN streaming and horizontal pan** for the China-region IMILAB outdoor PTZ camera `chuangmi.camera.ipc020`. [ipc020 setup and hardware results](docs/IPC020.md)
 
-**New in 0.3.22** — The Mi 360° Camera (1080p) now has four movement buttons and a D-pad in the camera popup. Thanks to [jeannot30-netizen for testing the camera in issue #12](https://github.com/Kosztyk/xiaomi_camera_native/issues/12). [Release notes](RELEASE_NOTES_0.3.22.md)
+**New in 0.3.23** — The Xiaomi Smart Camera PTZ Version SE+ (`chuangmi.camera.026c02`) now has four movement buttons and a popup D-pad. Thanks to [abonyi91 for testing all four directions](https://github.com/Kosztyk/xiaomi_camera_native/issues/13#issuecomment-8040393036). [Release notes](RELEASE_NOTES_0.3.23.md)
+
+**0.3.22** — The Mi 360° Camera (1080p) now has four movement buttons and a D-pad in the camera popup. Thanks to [jeannot30-netizen for testing the camera in issue #12](https://github.com/Kosztyk/xiaomi_camera_native/issues/12). [Release notes](RELEASE_NOTES_0.3.22.md)
 
 **0.3.21** — The Xiaomi Smart Camera C300 (`xiaomi.camera.c01a01`) gains four movement buttons and a popup D-pad. Camera quality defaults to Automatic, and selecting HD requests quality 3. Thanks to [WDvZ for PR #11](https://github.com/Kosztyk/xiaomi_camera_native/pull/11). [Release notes](RELEASE_NOTES_0.3.21.md)
 
@@ -43,6 +45,7 @@ No go2rtc process, bridge container, add-on or Xiaomi native SDK is required by 
 | Mi 360° Camera (1080p) – MJSXJ10CM | `chuangmi.camera.046a01` | MISS/CS2 | Left, right, up, down | HD, quality 2 |
 | Mi 360 Home Security Camera 2K | `chuangmi.camera.029a02` | MISS/CS2 | Left, right, up, down | HD, quality 2 |
 | Mi 360 Home Security Camera 2K Pro | `chuangmi.camera.021a04` | MISS/CS2 | Left, right, up, down | HD, quality 2 |
+| Xiaomi Smart Camera PTZ Version SE+ (China) | `chuangmi.camera.026c02` | MISS/CS2 | Left, right, up, down | HD, quality 2 |
 | Xiaomi Smart Camera PTZ Version 2K (China) | `chuangmi.camera.ip029a` | MISS/CS2 | Left, right, up, down | HD, quality 2 |
 | Xiaomi Smart Camera C200 | `chuangmi.camera.046c04` | MISS/CS2 | Left, right, up, down | HD, quality 3 |
 | Xiaomi Smart Camera C300 | `xiaomi.camera.c01a01` | MISS/CS2 | Left, right, up, down | Automatic, quality 0 |
@@ -52,6 +55,8 @@ No go2rtc process, bridge container, add-on or Xiaomi native SDK is required by 
 | IMILAB outdoor PTZ (China) | `chuangmi.camera.ipc020` | TUTK/UDP, opt-in | Left and right, opt-in and live-only | HD |
 
 The CS2 models in the table create their movement buttons automatically. The 2K Pro owner confirmed all four directions from the device buttons and the popup using a Europe (`de`) account on Home Assistant Core 2026.11.3. [Issue #7 field report](https://github.com/Kosztyk/xiaomi_camera_native/issues/7)
+
+The SE+ owner confirmed all four directions and the popup D-pad on firmware `4.6.0_0445` with a China (`cn`) account. The camera streamed H.265 over CS2/UDP with H.264 output at 720p. [Hardware report](docs/PTZ_HARDWARE_VERIFICATION_2026-12-24_026c02.md)
 
 The MJSXJ10CM owner confirmed left, right, up and down movement using the Home Assistant buttons on firmware `4.5.6_0448` over CS2/TCP. The test used a Europe (`de`) account and Home Assistant Green. [Hardware report](docs/PTZ_HARDWARE_VERIFICATION_2026-12-16_046a01.md)
 

@@ -2,6 +2,10 @@
 
 This document distinguishes packaging checks from functional hardware testing.
 
+## Release validation (0.3.23)
+
+The Xiaomi Smart Camera PTZ Version SE+ (`chuangmi.camera.026c02`) uses the existing MISS single-step controls. Offline checks cover all four directions with an active stream and with a temporary control connection. The integration keeps HD (quality 2) as the default for this model. [Release notes](RELEASE_NOTES_0.3.23.md)
+
 ## Release validation (0.3.22)
 
 The Mi 360° Camera (1080p) (`chuangmi.camera.046a01`) uses the existing MISS single-step controls. Offline checks cover all four directions, the device name and the unchanged HD request (quality 2). The C200 (`chuangmi.camera.046c04`) continues to use quality 3 for HD. [Release notes](RELEASE_NOTES_0.3.22.md)
@@ -101,6 +105,8 @@ The GitHub workflow also runs the `HACS Validation` and
 `Hassfest Validation` jobs before publishing the release.
 
 ## Hardware and runtime compatibility
+
+In [issue #13](https://github.com/Kosztyk/xiaomi_camera_native/issues/13), abonyi91 tested one SE+ (`chuangmi.camera.026c02`, firmware `4.6.0_0445`) on a locally modified v0.3.22 with Home Assistant Core 2026.12.3. The [follow-up](https://github.com/Kosztyk/xiaomi_camera_native/issues/13#issuecomment-8040393036) confirms physical pan and tilt, all four popup directions and zero reconnects during testing over CS2/UDP. [Hardware report](docs/PTZ_HARDWARE_VERIFICATION_2026-12-24_026c02.md)
 
 In [issue #12](https://github.com/Kosztyk/xiaomi_camera_native/issues/12), jeannot30-netizen reported physical movement in all four directions on one MJSXJ10CM (`chuangmi.camera.046a01`, firmware `4.5.6_0448`). The owner used the Home Assistant buttons with a locally modified v0.3.21 over CS2/TCP. The report does not establish hardware results for the popup D-pad or a particular video quality. [Hardware report](docs/PTZ_HARDWARE_VERIFICATION_2026-12-16_046a01.md)
 
