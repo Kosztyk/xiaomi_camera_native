@@ -55,7 +55,9 @@ class AlertStartupTests(unittest.IsolatedAsyncioTestCase):
             async_create_clientsession=Mock(), DummyCookieJar=Mock(), XiaomiCloud=lambda *_: cloud,
             CameraAddressResolver=Mock(), CameraDevice=SimpleNamespace, get_ffmpeg_manager=Mock(),
             StreamOptions=load_stream_options(),
-            CameraSession=lambda cloud, dev, opts, *a, **kw: SimpleNamespace(device=dev, options=opts),
+            CameraSession=lambda cloud, dev, opts, *a, **kw: SimpleNamespace(
+                device=dev, options=opts, channel=kw.get("channel", 0)
+            ),
             LoopbackServer=lambda _: SimpleNamespace(start=AsyncMock(), close=AsyncMock()),
             async_register_frontend=AsyncMock(), DetectionCoordinator=self.coordinator,
             PLATFORMS=["camera", "button", "sensor", "binary_sensor"],
@@ -108,6 +110,34 @@ class AlertStartupTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(sessions["a"].options.transport, "tcp")
         self.assertEqual(self.entry.options, before)
+
+    async def test_dual_lens_camera_creates_two_sessions_and_one_alert_coordinator(self):
+        self.entry.data["devices"] = [
+            {"did": "a", "model": "chuangmi.camera.075ae1"},
+        ]
+        self.entry.options["profiles"] = {
+            "a": {"transport": "tcp", "quality": "auto", "alerts_enabled": True},
+        }
+        coordinators = await self.start()
+        sessions = self.entry.runtime_data.sessions
+        self.assertEqual(sorted(sessions), ["a", "a_ch2"])
+        self.assertEqual(sessions["a"].channel, 0)
+        self.assertEqual(sessions["a_ch2"].channel, 1)
+        self.assertEqual(sessions["a_ch2"].options.transport, "tcp")
+        self.assertEqual(sessions["a_ch2"].options.quality, "auto")
+        self.assertEqual(len(coordinators), 1)
+
+    async def test_lens_key_does_not_overwrite_another_camera(self):
+        self.entry.data["devices"] = [
+            {"did": "a", "model": "chuangmi.camera.075ae1"},
+            {"did": "a_ch2", "model": "mxiang.camera.mod13"},
+        ]
+        await self.start()
+        sessions = self.entry.runtime_data.sessions
+        self.assertEqual(len(sessions), 3)
+        self.assertEqual(sessions["a_ch2"].device.did, "a_ch2")
+        self.assertEqual(sessions["a_ch2_"].channel, 1)
+        self.assertEqual(sessions["a_ch2_"].device.did, "a")
 
     async def test_upgrade_does_not_poll_by_default(self):
         self.assertEqual(await self.start(), [])

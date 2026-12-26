@@ -6,7 +6,9 @@
 
 Xiaomi Camera Native streams compatible cameras to Home Assistant over the local network. It uses **MISS over CS2** on most supported cameras and offers opt-in **TUTK LAN streaming and horizontal pan** for the China-region IMILAB outdoor PTZ camera `chuangmi.camera.ipc020`. [ipc020 setup and hardware results](docs/IPC020.md)
 
-**New in 0.3.23** — The Xiaomi Smart Camera PTZ Version SE+ (`chuangmi.camera.026c02`) now has four movement buttons and a popup D-pad. Thanks to [abonyi91 for testing all four directions](https://github.com/Kosztyk/xiaomi_camera_native/issues/13#issuecomment-8040393036). [Release notes](RELEASE_NOTES_0.3.23.md)
+**New in 0.3.24** — The C700 gains pan and tilt controls, the [CW100 Dual](#use-both-cw100-dual-lenses) provides a separate view for each lens, and the AW300 appears by name. Thanks to [mc2343 for the contribution and hardware feedback](https://github.com/Kosztyk/xiaomi_camera_native/issues/14). [Release notes](RELEASE_NOTES_0.3.24.md)
+
+**0.3.23** — The Xiaomi Smart Camera PTZ Version SE+ (`chuangmi.camera.026c02`) now has four movement buttons and a popup D-pad. Thanks to [abonyi91 for testing all four directions](https://github.com/Kosztyk/xiaomi_camera_native/issues/13#issuecomment-8040393036). [Release notes](RELEASE_NOTES_0.3.23.md)
 
 **0.3.22** — The Mi 360° Camera (1080p) now has four movement buttons and a D-pad in the camera popup. Thanks to [jeannot30-netizen for testing the camera in issue #12](https://github.com/Kosztyk/xiaomi_camera_native/issues/12). [Release notes](RELEASE_NOTES_0.3.22.md)
 
@@ -20,7 +22,7 @@ Xiaomi Camera Native streams compatible cameras to Home Assistant over the local
 
 Version 0.3.17 added four movement buttons for the IMILAB C22 and an adaptive D-pad for supported cameras. It hides after 30 seconds of inactivity. Tap the picture or the restore button to bring it back. [0.3.17 release notes](RELEASE_NOTES_0.3.17.md)
 
-Camera compatibility depends on model and firmware. The table below lists the hardware exercised in Home Assistant. [Validation details](VALIDATION.md)
+Camera compatibility depends on model and firmware. The table below lists the controls and default quality for each supported model ID. [Validation details](VALIDATION.md)
 
 ## Features
 
@@ -30,10 +32,10 @@ Camera compatibility depends on model and firmware. The table below lists the ha
 - H.264 compatibility output through Home Assistant's FFmpeg, with configurable maximum resolution.
 - Original H.264/H.265 video output without transcoding.
 - A normal Home Assistant stream source for live view and snapshots.
-- Single-step movement in four directions on verified CS2 cameras and optional **left/right** on `ipc020`.
+- Single-step movement in four directions on supported CS2 pan/tilt cameras and optional **left/right** on `ipc020`.
 - Adaptive circular movement controls below the video or floating over it on constrained displays; configurable opacity, drag positioning and 30-second auto-hide with tap-to-reveal.
 - Optional **Motion** and **Person** sensors and a **Last alert** time from the camera's Mi Home alerts.
-- One shared video connection and, when required, one encoder per camera.
+- One shared video connection and, when required, one encoder per active lens.
 - On-demand streaming, idle disconnection, bounded reconnection attempts and credential-safe diagnostics.
 
 No go2rtc process, bridge container, add-on or Xiaomi native SDK is required by this integration.
@@ -51,10 +53,15 @@ No go2rtc process, bridge container, add-on or Xiaomi native SDK is required by 
 | Xiaomi Smart Camera C300 | `xiaomi.camera.c01a01` | MISS/CS2 | Left, right, up, down | Automatic, quality 0 |
 | Xiaomi Smart Camera C301 | `mxiang.camera.c301` | MISS/CS2 | Left, right, up, down | Automatic, quality 0 |
 | IMILAB C22 | `chuangmi.camera.060a02` | MISS/CS2 | Left, right, up, down | HD, quality 2 |
+| Xiaomi Smart Camera C700 | `chuangmi.camera.081ae2` | MISS/CS2 | Left, right, up, down | HD, quality 2 |
 | Xiaomi Smart Camera C701 | `chuangmi.camera.079ae2` | MISS/CS2 | Left, right, up, down | HD, quality 2 |
+| Xiaomi Outdoor Camera CW100 Dual | `chuangmi.camera.075ae1` | MISS/CS2 | None, two video entities | HD, quality 2 |
+| Xiaomi Outdoor Camera AW300 | `mxiang.camera.mod13` | MISS/CS2 | None | HD, quality 2 |
 | IMILAB outdoor PTZ (China) | `chuangmi.camera.ipc020` | TUTK/UDP, opt-in | Left and right, opt-in and live-only | HD |
 
-The CS2 models in the table create their movement buttons automatically. The 2K Pro owner confirmed all four directions from the device buttons and the popup using a Europe (`de`) account on Home Assistant Core 2026.11.3. [Issue #7 field report](https://github.com/Kosztyk/xiaomi_camera_native/issues/7)
+The integration creates movement buttons automatically for the CS2 models with directions listed above. The C700 controls apply only to `chuangmi.camera.081ae2`. The CW100 Dual and AW300 have no movement controls. [Contributor report and model ID sources](docs/CAMERA_REPORT_2026-12-26_issue_14.md)
+
+The 2K Pro owner confirmed all four directions from the device buttons and the popup using a Europe (`de`) account on Home Assistant Core 2026.11.3. [Issue #7 field report](https://github.com/Kosztyk/xiaomi_camera_native/issues/7)
 
 The SE+ owner confirmed all four directions and the popup D-pad on firmware `4.6.0_0445` with a China (`cn`) account. The camera streamed H.265 over CS2/UDP with H.264 output at 720p. [Hardware report](docs/PTZ_HARDWARE_VERIFICATION_2026-12-24_026c02.md)
 
@@ -156,6 +163,14 @@ Open **Settings → Devices & services → Xiaomi Camera Native → Options → 
 
 The options menu also provides **Discover and select cameras** to update the camera selection. Existing camera entity IDs are retained for cameras that remain selected.
 
+### Use both CW100 Dual lenses
+
+Select the CW100 Dual once. Home Assistant creates **Lens 1** and **Lens 2** under the same device. If the camera was already selected, Lens 1 keeps the existing entity ID, so dashboards and automations continue to work. Add Lens 2 to a dashboard to see the second view.
+
+Each lens starts on demand and has its own live view, snapshots and idle timer. Both lenses share the camera's video settings and IP address. If you enable Mi Home alerts, the integration polls once per interval for both lenses and exposes one set of alert entities.
+
+Watching both lenses in **H.264** mode runs two FFmpeg encoders. On a busy host, lower the maximum H.264 height or choose **Original** if your player supports the camera's codec.
+
 ### Set up the IMILAB ipc020
 
 1. Add the camera from its Mi Home account region. The tested region was **China (`cn`)**.
@@ -203,7 +218,7 @@ The pop-up enhancement follows Home Assistant's current camera dialog structure.
 
 ### Device buttons and automations
 
-Each supported CS2 model provides these `button.*` entities:
+CS2 cameras with pan and tilt expose four `button.*` entities.
 
 - **Pan left**
 - **Pan right**
@@ -248,7 +263,7 @@ Xiaomi's cloud supplies authentication and per-connection credentials. The integ
 
 The video is packaged as MPEG-TS, optionally converted to H.264, and served to Home Assistant through an in-process endpoint bound to **127.0.0.1**. Home Assistant's built-in `stream` integration handles HLS playback.
 
-Viewers and snapshots share the camera session. The connection closes after the configured idle timeout when there are no consumers. A live dashboard card, a preloaded stream or another playback client can keep it active.
+Viewers and snapshots of the same lens share a session. The connection closes after the configured idle timeout when there are no consumers. A live dashboard card, a preloaded stream or another playback client can keep it active.
 
 CS2 starts on camera UDP port **32108**, then uses the negotiated UDP or TCP port. TUTK starts on camera UDP port **32761** and uses the peer selected during the handshake.
 
@@ -260,6 +275,7 @@ Camera attributes include:
 
 | Attribute | Meaning |
 | --- | --- |
+| `channel` | CW100 Dual lens number, 1 or 2. Also included in the downloaded diagnostics. |
 | `connection_status` | Idle, connecting, streaming, reconnecting or error. |
 | `transport` | The negotiated transport, such as `cs2+udp`, `cs2+tcp` or `tutk+udp`. |
 | `source_codec` | Incoming H.264 or H.265 video codec. |

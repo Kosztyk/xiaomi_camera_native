@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.24 — C700 controls, CW100 Dual streams and AW300 recognition
+
+- Add four single-step movement buttons and a popup D-pad for the C700 (`chuangmi.camera.081ae2`).
+- Expose both CW100 Dual lenses (`chuangmi.camera.075ae1`) under one device. Each lens has its own stream and snapshots. Both share settings and optional Mi Home alerts.
+- Prevent a delayed CW100 Dual connection from restoring an old IP address and keep address diagnostics in sync across lenses.
+- Recognize the AW300 (`mxiang.camera.mod13`) by name using existing video support.
+- Thanks to [mc2343 for the contribution and hardware testing](https://github.com/Kosztyk/xiaomi_camera_native/issues/14). [Camera report](docs/CAMERA_REPORT_2026-12-26_issue_14.md) · [Release notes](RELEASE_NOTES_0.3.24.md)
+
 ## 0.3.23 — Xiaomi Smart Camera PTZ Version SE+ pan and tilt
 
 - Enable four single-step movement buttons and the popup D-pad for `chuangmi.camera.026c02`. Keep existing stream defaults and saved settings.

@@ -129,6 +129,14 @@
     }
   },
   "entity": {
+    "camera": {
+      "lens_1": {
+        "name": "Lens 1"
+      },
+      "lens_2": {
+        "name": "Lens 2"
+      }
+    },
     "button": {
       "pan_left": {
         "name": "Pan left"

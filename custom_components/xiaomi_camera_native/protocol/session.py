@@ -84,7 +84,7 @@ class StreamOptions:
 
 
 class CameraSession:
-    """One MISS connection and, optionally, one shared encoder per camera."""
+    """One connection and, optionally, one shared encoder per camera lens."""
 
     def __init__(
         self,
@@ -95,16 +95,20 @@ class CameraSession:
         on_state: Callable[[], None] | None = None,
         on_auth_error: Callable[[], None] | None = None,
         address_resolver: CameraAddressResolver | None = None,
-        on_address_changed: Callable[[CameraDevice, str], None] | None = None,
+        on_address_changed: Callable[[CameraDevice, str, str], None] | None = None,
+        channel: int = 0,
+        session_key: str | None = None,
     ) -> None:
         self.cloud = cloud
         self.device = device
         self.options = options
+        self.channel = channel
+        self.session_key = session_key or device.did
         self.ffmpeg = ffmpeg
         self.on_state = on_state or (lambda: None)
         self.on_auth_error = on_auth_error or (lambda: None)
         self.address_resolver = address_resolver
-        self.on_address_changed = on_address_changed or (lambda _device, _host: None)
+        self.on_address_changed = on_address_changed or (lambda _device, _host, _source: None)
         self.host = options.host or device.host
         self.address_source = "configured"
         self.address_updates = 0
@@ -157,6 +161,17 @@ class CameraSession:
         self._control_tasks: set[asyncio.Task[Any]] = set()
         self._ptz_busy = False
 
+    def sync_host(self, host: str, source: str) -> None:
+        """Apply a verified address to this lens, including idle entity state."""
+        if self.host == host:
+            return
+        self.host = self.device.host = host
+        self.options = replace(self.options, host=host)
+        self.address_source = source
+        self.address_updates += 1
+        self._refresh_address = False
+        self.on_state()
+
     @property
     def _uses_legacy_tutk(self) -> bool:
         return (
@@ -171,6 +186,8 @@ class CameraSession:
         ipc020 is a horizontal-pan-only camera, confirmed with Mi Home and
         native b3 hardware trials. Do not expose or send unsupported tilt.
         """
+        if getattr(self, "channel", 0) != 0:
+            return ()
         if self.device.model == "chuangmi.camera.ipc020":
             if self._uses_legacy_tutk and self.options.experimental_pan_tilt is True:
                 return ("left", "right")
@@ -270,15 +287,30 @@ class CameraSession:
             raise
 
     async def _connect_client(self, *, start_video: bool) -> MissClient | TutkClient:
+        # A sibling may have verified a new address during discovery or the
+        # handshake. Retry once from that address before normal backoff.
+        for _ in range(2):
+            client = await self._try_addresses(start_video=start_video)
+            if client is not None:
+                return client
+        raise TransportError("Camera address changed repeatedly during connection")
+
+    async def _try_addresses(self, *, start_video: bool) -> MissClient | TutkClient | None:
+        """Return None if another lens superseded this set of candidates."""
+        generation = self.address_updates
         attempted: set[str] = set()
         error: Exception | None = None
         async for host, source in self._address_candidates():
+            if generation != self.address_updates:
+                return None
             if host in attempted:
                 continue
             attempted.add(host)
             # Fresh per-connection keys; provisioning/authentication errors are
             # not mistaken for a changed LAN address.
             provisioning = await self._provision_camera()
+            if generation != self.address_updates and host != self.host:
+                return None
             client: MissClient | TutkClient
             try:
                 if isinstance(provisioning, LegacyProvisioning):
@@ -294,27 +326,31 @@ class CameraSession:
                         transport=self.options.transport,
                         quality=self.options.quality,
                         start_video=start_video,
+                        channel=self.channel,
                     )
             except (ProtocolError, TransportError, OSError, TimeoutError) as err:
+                if generation != self.address_updates:
+                    return None
                 error = err
                 self._refresh_address = True
                 continue
+            if generation != self.address_updates and host != self.host:
+                await client.close()
+                return None
             self.protocol = client.connection.protocol
             self._refresh_address = False
             if host != self.host:
-                self.host = host
-                self.address_source = source
-                self.address_updates += 1
-                self.device.host = host
-                self.options = replace(self.options, host=host)
-                # Persist the recovered address after the camera handshake.
+                # No await between the generation check and the shared save.
                 try:
-                    self.on_address_changed(self.device, host)
+                    self.sync_host(host, source)
+                    self.on_address_changed(self.device, host, source)
                 except BaseException:
                     await client.close()
                     raise
                 _LOGGER.info("Updated LAN address for Xiaomi camera model %s", self.device.model)
             return client
+        if generation != self.address_updates:
+            return None
         if error is not None:
             raise error
         if self._uses_legacy_tutk:

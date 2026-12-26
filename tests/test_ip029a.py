@@ -16,6 +16,7 @@ COMP = ROOT / "custom_components/xiaomi_camera_native"
 MI_360_2K_PRO = "chuangmi.camera.021a04"
 MI_360_1080P = "chuangmi.camera.046a01"
 PTZ_SE_PLUS = "chuangmi.camera.026c02"
+C700 = "chuangmi.camera.081ae2"
 VERIFIED = {
     "chuangmi.camera.029a02",
     MI_360_2K_PRO,
@@ -27,6 +28,7 @@ VERIFIED = {
     "xiaomi.camera.c01a01",
     "chuangmi.camera.060a02",
     "chuangmi.camera.079ae2",
+    C700,
 }
 EXPERIMENTAL = {"chuangmi.camera.ipc020"}
 
@@ -80,19 +82,25 @@ class Ip029aTests(unittest.TestCase):
         for model in (
             "", "random.camera", "chuangmi.camera.ipc019", "chuangmi.camera.039c01",
             "chuangmi.camera.ip026c", "chuangmi.camera.026c01", "chuangmi.camera.026c02x",
+            "chuangmi.camera.081ae1", "chuangmi.camera.081ae2x", "chuangmi.camera.81ac1",
+            "chuangmi.camera.075ae1", "mxiang.camera.mod13",
         ):
             with self.subTest(model=model):
                 self.assertFalse(allow(model))
                 self.assertFalse(allow(model, experimental_enabled=True))
 
     def test_cameras_use_the_consumer_model_name(self):
-        model_names = run_path(str(COMP / "const.py"))["TARGET_MODELS"]
+        consts = run_path(str(COMP / "const.py"))
+        model_names = consts["TARGET_MODELS"]
         self.assertEqual(model_names[PTZ_SE_PLUS], "Xiaomi Smart Camera PTZ Version SE+ (China)")
         self.assertEqual(model_names[MI_360_1080P], "Mi 360° Camera (1080p)")
         self.assertEqual(model_names[MI_360_2K_PRO], "Mi 360 Home Security Camera 2K Pro")
         self.assertEqual(model_names["chuangmi.camera.060a02"], "IMILAB C22")
+        self.assertEqual(model_names["chuangmi.camera.075ae1"], "Xiaomi Outdoor Camera CW100 Dual")
         self.assertEqual(model_names["chuangmi.camera.079ae2"], "Xiaomi Smart Camera C701")
+        self.assertEqual(model_names[C700], "Xiaomi Smart Camera C700")
         self.assertEqual(model_names["xiaomi.camera.c01a01"], "Xiaomi Smart Camera C300")
+        self.assertIn("chuangmi.camera.075ae1", consts["DUAL_LENS_MODELS"])
 
     def test_profile_opt_in_defaults_off_and_persists_boolean(self):
         options = load_stream_options()

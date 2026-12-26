@@ -11,7 +11,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .const import DOMAIN, TARGET_MODELS
+from .const import DOMAIN, DUAL_LENS_MODELS, TARGET_MODELS
 from .protocol.session import CameraSession, LoopbackServer
 from .protocol.snapshot import (
     SNAPSHOT_CACHE_SECONDS,
@@ -33,7 +33,6 @@ async def async_setup_entry(
 
 class NativeXiaomiCamera(Camera):
     _attr_has_entity_name = True
-    _attr_name = None
     _attr_supported_features = CameraEntityFeature.STREAM
     _attr_brand = "Xiaomi"
     _attr_should_poll = False
@@ -42,7 +41,11 @@ class NativeXiaomiCamera(Camera):
         super().__init__()
         self._session = session
         self._server = server
-        self._attr_unique_id = session.device.did
+        self._attr_unique_id = session.session_key
+        if session.device.model in DUAL_LENS_MODELS:
+            self._attr_translation_key = f"lens_{session.channel + 1}"
+        else:
+            self._attr_name = None
         self._attr_model = TARGET_MODELS.get(session.device.model, session.device.model)
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, session.device.did)},
@@ -100,6 +103,8 @@ class NativeXiaomiCamera(Camera):
             "address_source": session.address_source,
             "address_updates": session.address_updates,
         }
+        if session.device.model in DUAL_LENS_MODELS:
+            attributes["channel"] = session.channel + 1
         if session.device.model == "chuangmi.camera.ipc020":
             attributes["ipc020_legacy_probe"] = session.legacy_probe_status
             attributes["ipc020_tutk_test_enabled"] = session.options.experimental_legacy_tutk
@@ -134,7 +139,7 @@ class NativeXiaomiCamera(Camera):
 
     async def stream_source(self) -> str:
         # The stream URL is local to HA, not a go2rtc or Xiaomi cloud URL.
-        return self._server.source(self._session.device.did)
+        return self._server.source(self._session.session_key)
 
     def _set_snapshot_error(self, error: str | None) -> None:
         if self._last_snapshot_error == error:

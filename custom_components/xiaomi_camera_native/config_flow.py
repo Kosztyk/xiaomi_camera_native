@@ -350,7 +350,7 @@ class XiaomiCameraOptionsFlow(config_entries.OptionsFlow):
             ),
         }
         # ipc020 keeps separate opt-ins for TUTK and horizontal pan.
-        # The verified CS2 models expose all four directions by default.
+        # CS2 models with verified pan/tilt expose all four directions by default.
         if device["model"] == "chuangmi.camera.ipc020":
             fields[
                 vol.Required("experimental_legacy_tutk", default=current["experimental_legacy_tutk"])

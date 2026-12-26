@@ -9,7 +9,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import AsyncMock, Mock, patch
 
-from test_ip029a import MI_360_1080P, PTZ_SE_PLUS, _policy, load_stream_options
+from test_ip029a import C700, MI_360_1080P, PTZ_SE_PLUS, _policy, load_stream_options
 from test_ipc020_horizontal_only import isolated_code
 from test_ipc020_tutk_transport import load_protocol
 
@@ -26,6 +26,9 @@ class MissControlTests(unittest.IsolatedAsyncioTestCase):
     async def test_se_plus_uses_live_or_control_only_connection(self):
         await self._check_pan_tilt(PTZ_SE_PLUS)
 
+    async def test_c700_uses_live_or_control_only_connection(self):
+        await self._check_pan_tilt(C700)
+
     async def _check_pan_tilt(self, model):
         policy = _policy()
         session_type = isolated_code(
@@ -38,7 +41,7 @@ class MissControlTests(unittest.IsolatedAsyncioTestCase):
             "protocol/miss.py", "MissClient", ("__init__", "pan_tilt"),
             {**policy, "struct": struct, "json": json, "encode_media": lambda key, data: data},
         )
-        device = SimpleNamespace(model=model, host="192.0.2.1")
+        device = SimpleNamespace(did="fixture", model=model, host="192.0.2.1")
         options = load_stream_options().from_profile({}, model=device.model)
         self.assertEqual((options.quality, options.transport), ("hd", "auto"))
         for live in (True, False):
@@ -85,6 +88,8 @@ class MissQualityTests(unittest.IsolatedAsyncioTestCase):
             ("chuangmi.camera.046c04", "hd", 3),
             ("chuangmi.camera.72ac1", "hd", 3),
             ("chuangmi.camera.079ae2", "hd", 2),
+            (C700, "hd", 2),
+            ("mxiang.camera.mod13", "hd", 2),
         ):
             with self.subTest(model=model, choice=choice):
                 conn = SimpleNamespace(write_command=AsyncMock())
@@ -93,6 +98,41 @@ class MissQualityTests(unittest.IsolatedAsyncioTestCase):
                 channel, payload = conn.write_command.await_args.args
                 self.assertEqual((channel, payload[:4]), (0x1001, struct.pack(">I", 0x102)))
                 self.assertEqual(json.loads(payload[4:])["videoquality"], expected)
+
+    async def test_start_media_supports_dual_lens_channel_payload(self):
+        class DummyProtocolError(Exception):
+            pass
+
+        client_type = isolated_code(
+            "protocol/miss.py", "MissClient", ("__init__", "start_media"),
+            {
+                "struct": struct,
+                "json": json,
+                "encode_media": lambda key, data: data,
+                "ProtocolError": DummyProtocolError,
+            },
+        )
+        for ch, choice, expected_body in (
+            (0, "hd", {"videoquality": 2, "enableaudio": 0}),
+            (1, "hd", {"videoquality": -1, "videoquality2": 2, "enableaudio": 0}),
+            (1, "auto", {"videoquality": -1, "videoquality2": 0, "enableaudio": 0}),
+            (1, "3", {"videoquality": -1, "videoquality2": 3, "enableaudio": 0}),
+        ):
+            with self.subTest(channel=ch, choice=choice):
+                conn = SimpleNamespace(write_command=AsyncMock())
+                await client_type(conn, bytes(32)).start_media(
+                    "chuangmi.camera.075ae1", choice, channel=ch
+                )
+                conn.write_command.assert_awaited_once()
+                cmd, payload = conn.write_command.await_args.args
+                self.assertEqual((cmd, payload[:4]), (0x1001, struct.pack(">I", 0x102)))
+                self.assertEqual(json.loads(payload[4:]), expected_body)
+        conn = SimpleNamespace(write_command=AsyncMock())
+        with self.assertRaises(DummyProtocolError):
+            await client_type(conn, bytes(32)).start_media(
+                "chuangmi.camera.075ae1", "hd", channel=2
+            )
+        conn.write_command.assert_not_awaited()
 
 
 class SnapshotTests(unittest.IsolatedAsyncioTestCase):

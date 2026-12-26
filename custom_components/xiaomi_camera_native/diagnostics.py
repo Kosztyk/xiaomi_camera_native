@@ -3,7 +3,7 @@
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
-from .const import VERSION
+from .const import DUAL_LENS_MODELS, VERSION
 
 
 async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ConfigEntry) -> dict:
@@ -14,6 +14,11 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ConfigE
         "cameras": [
             {
                 "model": session.device.model,
+                **(
+                    {"channel": session.channel + 1}
+                    if session.device.model in DUAL_LENS_MODELS
+                    else {}
+                ),
                 "status": session.status,
                 "transport": session.protocol,
                 "source_codec": session.codec,

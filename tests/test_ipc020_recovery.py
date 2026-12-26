@@ -35,7 +35,8 @@ class CameraRecoveryTests(unittest.IsolatedAsyncioTestCase):
             "protocol/session.py", "CameraSession",
             ("__init__", "_uses_legacy_tutk", "supported_pan_tilt_directions",
              "supports_pan_tilt", "pan_tilt_ready", "_address_candidates",
-             "_tutk_status", "_provision_camera", "_connect_client", "pan_tilt"),
+             "_tutk_status", "_provision_camera", "_connect_client", "_try_addresses",
+             "sync_host", "pan_tilt"),
             {
                 "asyncio": asyncio,
                 "H264StartupCache": lambda: None,
@@ -81,7 +82,7 @@ class CameraRecoveryTests(unittest.IsolatedAsyncioTestCase):
                 [attempt.args[0] for attempt in connect.await_args_list],
                 ["192.0.2.11", "192.0.2.12", "192.0.2.13"],
             )
-        self.save_address.assert_called_once_with(self.device, "192.0.2.13")
+        self.save_address.assert_called_once_with(self.device, "192.0.2.13", "xiaomi_cloud")
         self.assertEqual(self.session.host, "192.0.2.13")
         self.assertEqual(self.session.options.host, "192.0.2.13")
         self.assertEqual(self.session.address_source, "xiaomi_cloud")

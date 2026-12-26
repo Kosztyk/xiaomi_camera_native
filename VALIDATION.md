@@ -2,6 +2,12 @@
 
 This document distinguishes packaging checks from functional hardware testing.
 
+## Release validation (0.3.24)
+
+Offline tests cover C700 single-step controls with live and temporary connections, the two CW100 Dual media requests, shared settings and a single alert poller. Reconnection tests simulate an IP change while the other lens is still connecting. Both lenses must retain the newer address and report consistent address information. The CW100 Dual and AW300 expose no movement controls. [Release notes](RELEASE_NOTES_0.3.24.md)
+
+Local checks on 26 December 2026 passed all 151 Python tests on Python 3.12 and 3.13, all three frontend tests and the offline package validator. A separate local playback test fed two different synthetic H.265 images through the loopback server and FFmpeg. Each lens returned the correct snapshot in Original and H.264 modes. Closing and reopening Lens 2 left Lens 1 streaming. The test simulated camera connections and Home Assistant. For physical hardware coverage, see the [owner report](docs/CAMERA_REPORT_2026-12-26_issue_14.md).
+
 ## Release validation (0.3.23)
 
 The Xiaomi Smart Camera PTZ Version SE+ (`chuangmi.camera.026c02`) uses the existing MISS single-step controls. Offline checks cover all four directions with an active stream and with a temporary control connection. The integration keeps HD (quality 2) as the default for this model. [Release notes](RELEASE_NOTES_0.3.23.md)
@@ -105,6 +111,8 @@ The GitHub workflow also runs the `HACS Validation` and
 `Hassfest Validation` jobs before publishing the release.
 
 ## Hardware and runtime compatibility
+
+In [issue #14](https://github.com/Kosztyk/xiaomi_camera_native/issues/14), mc2343 reported testing C700 pan and tilt (`chuangmi.camera.081ae2`) and CW100 Dual video (`chuangmi.camera.075ae1`) on physical cameras. The owner also reported that an AW300 worked with the integration. The AW300 identifier `mxiang.camera.mod13` comes from go2rtc's camera list. [Report and evidence limits](docs/CAMERA_REPORT_2026-12-26_issue_14.md)
 
 In [issue #13](https://github.com/Kosztyk/xiaomi_camera_native/issues/13), abonyi91 tested one SE+ (`chuangmi.camera.026c02`, firmware `4.6.0_0445`) on a locally modified v0.3.22 with Home Assistant Core 2026.12.3. The [follow-up](https://github.com/Kosztyk/xiaomi_camera_native/issues/13#issuecomment-8040393036) confirms physical pan and tilt, all four popup directions and zero reconnects during testing over CS2/UDP. [Hardware report](docs/PTZ_HARDWARE_VERIFICATION_2026-12-24_026c02.md)
 
