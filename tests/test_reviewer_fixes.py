@@ -4,7 +4,7 @@ import json
 import unittest
 from pathlib import Path
 
-from test_ip029a import MI_360_2K_PRO, MI_360_1080P, PTZ_SE_PLUS, VERIFIED
+from test_ip029a import C700, MI_360_2K_PRO, MI_360_1080P, PTZ_SE_PLUS, VERIFIED
 
 ROOT = Path(__file__).resolve().parents[1]
 COMP = ROOT / "custom_components/xiaomi_camera_native"
@@ -51,7 +51,7 @@ class ReviewerTests(unittest.TestCase):
         report = (ROOT / "docs/PTZ_HARDWARE_VERIFICATION_2026-10-24.md").read_text()
         for model in VERIFIED - {"chuangmi.camera.ip029a", MI_360_2K_PRO, "chuangmi.camera.060a02",
                                  "chuangmi.camera.079ae2", "xiaomi.camera.c01a01", MI_360_1080P,
-                                 PTZ_SE_PLUS}:
+                                 PTZ_SE_PLUS, C700}:
             self.assertIn(model, report)
         ip029a_report = (ROOT / "docs/PTZ_HARDWARE_VERIFICATION_2026-11-12_ip029a.md").read_text()
         self.assertIn("chuangmi.camera.ip029a", ip029a_report)

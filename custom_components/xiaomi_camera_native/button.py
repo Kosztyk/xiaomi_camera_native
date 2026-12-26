@@ -27,7 +27,7 @@ async def async_setup_entry(
     async_add_entities(
         XiaomiPanTiltButton(session, description)
         for session in entry.runtime_data.sessions.values()
-        if session.supports_pan_tilt
+        if getattr(session, "channel", 0) == 0 and session.supports_pan_tilt
         for description in BUTTONS
         if description.key in session.supported_pan_tilt_directions
     )

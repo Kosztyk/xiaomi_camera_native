@@ -27,6 +27,7 @@ PAN_TILT_MODELS = frozenset(
         "mxiang.camera.c301",
         "chuangmi.camera.060a02",
         "chuangmi.camera.079ae2",
+        "chuangmi.camera.081ae2",
     }
 )
 # No unverified models are currently enabled for opt-in PTZ experiments.
@@ -67,6 +68,7 @@ class MissClient:
         quality: str = "hd",
         port: int = 32108,
         start_video: bool = True,
+        channel: int = 0,
     ) -> MissClient:
         key = shared_key(provisioning.device_public, provisioning.private)
         connection = await CS2Connection.connect(host, transport, port=port)
@@ -92,14 +94,16 @@ class MissClient:
             if not isinstance(auth, dict) or auth.get("result") != "success":
                 raise ProtocolError("Camera rejected the MISS session credentials")
             if start_video:
-                await self.start_media(model, quality)
+                await self.start_media(model, quality, channel=channel)
             self._commands_task = asyncio.create_task(self._drain_commands())
             return self
         except BaseException:
             await connection.close()
             raise
 
-    async def start_media(self, model: str, quality: str) -> None:
+    async def start_media(self, model: str, quality: str, *, channel: int = 0) -> None:
+        if channel not in {0, 1}:
+            raise ProtocolError("Unsupported Xiaomi camera channel")
         if quality == "hd":
             hd_quality_3 = {
                 "chuangmi.camera.046c04",
@@ -113,10 +117,12 @@ class MissClient:
             value = int(quality)
         else:
             raise ProtocolError("Unsupported Xiaomi video quality")
-        payload = (
-            struct.pack(">I", 0x102)
-            + json.dumps({"videoquality": value, "enableaudio": 0}, separators=(",", ":")).encode()
+        body = (
+            {"videoquality": value, "enableaudio": 0}
+            if channel == 0
+            else {"videoquality": -1, "videoquality2": value, "enableaudio": 0}
         )
+        payload = struct.pack(">I", 0x102) + json.dumps(body, separators=(",", ":")).encode()
         await self.connection.write_command(0x1001, encode_media(self.key, payload))
 
     async def read_video(self, timeout: float = 15) -> VideoPacket:

@@ -25,6 +25,7 @@ from .const import (
     CONF_REGION,
     DEFAULT_ALERT_INTERVAL,
     DOMAIN,
+    DUAL_LENS_MODELS,
     MAX_ALERT_INTERVAL,
     MIN_ALERT_INTERVAL,
 )
@@ -96,6 +97,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         known_data.update(data)
         known_options.clear()
         known_options.update(options)
+        for sibling in sessions.values():
+            if sibling.device.did == device.did and hasattr(sibling, "sync_host"):
+                sibling.sync_host(host)
         hass.config_entries.async_update_entry(entry, data=data, options=options)
 
     def request_reauth() -> None:
@@ -107,24 +111,31 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     save_rotated_credentials()
     profiles = entry.options.get(CONF_PROFILES, {})
     for raw in entry.data[CONF_DEVICES]:
-        device = CameraDevice(**raw)
-        options = StreamOptions.from_profile(profiles.get(device.did, {}), model=device.model)
-        sessions[device.did] = CameraSession(
-            cloud,
-            device,
-            options,
-            get_ffmpeg_manager(hass).binary,
-            on_state=save_rotated_credentials,
-            on_auth_error=request_reauth,
-            address_resolver=resolver,
-            on_address_changed=save_camera_address,
-        )
+        model = raw.get("model", "")
+        channels = (0, 1) if model in DUAL_LENS_MODELS else (0,)
+        for channel in channels:
+            device = CameraDevice(**raw)
+            options = StreamOptions.from_profile(profiles.get(device.did, {}), model=device.model)
+            key = device.did if channel == 0 else f"{device.did}_ch{channel + 1}"
+            sessions[key] = CameraSession(
+                cloud,
+                device,
+                options,
+                get_ffmpeg_manager(hass).binary,
+                on_state=save_rotated_credentials,
+                on_auth_error=request_reauth,
+                address_resolver=resolver,
+                on_address_changed=save_camera_address,
+                channel=channel,
+            )
     server = LoopbackServer(sessions)
     try:
         await server.start()
         await async_register_frontend(hass)
         detection = []
         for did, session in sessions.items():
+            if getattr(session, "channel", 0) != 0:
+                continue
             profile = profiles.get(did, {})
             if profile.get(CONF_ALERTS_ENABLED) is not True:
                 continue

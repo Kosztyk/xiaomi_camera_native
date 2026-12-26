@@ -96,10 +96,12 @@ class CameraSession:
         on_auth_error: Callable[[], None] | None = None,
         address_resolver: CameraAddressResolver | None = None,
         on_address_changed: Callable[[CameraDevice, str], None] | None = None,
+        channel: int = 0,
     ) -> None:
         self.cloud = cloud
         self.device = device
         self.options = options
+        self.channel = channel
         self.ffmpeg = ffmpeg
         self.on_state = on_state or (lambda: None)
         self.on_auth_error = on_auth_error or (lambda: None)
@@ -158,6 +160,18 @@ class CameraSession:
         self._ptz_busy = False
 
     @property
+    def session_key(self) -> str:
+        """Unique key for loopback stream routing and Home Assistant entities."""
+        return self.device.did if self.channel == 0 else f"{self.device.did}_ch{self.channel + 1}"
+
+    def sync_host(self, host: str) -> None:
+        """Keep sibling dual-lens sessions aligned after automatic IP recovery."""
+        if self.host != host:
+            self.host = host
+            self.device.host = host
+            self.options = replace(self.options, host=host)
+
+    @property
     def _uses_legacy_tutk(self) -> bool:
         return (
             self.device.model == "chuangmi.camera.ipc020"
@@ -171,6 +185,8 @@ class CameraSession:
         ipc020 is a horizontal-pan-only camera, confirmed with Mi Home and
         native b3 hardware trials. Do not expose or send unsupported tilt.
         """
+        if getattr(self, "channel", 0) != 0:
+            return ()
         if self.device.model == "chuangmi.camera.ipc020":
             if self._uses_legacy_tutk and self.options.experimental_pan_tilt is True:
                 return ("left", "right")
@@ -294,6 +310,7 @@ class CameraSession:
                         transport=self.options.transport,
                         quality=self.options.quality,
                         start_video=start_video,
+                        channel=self.channel,
                     )
             except (ProtocolError, TransportError, OSError, TimeoutError) as err:
                 error = err
