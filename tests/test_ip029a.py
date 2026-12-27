@@ -17,6 +17,7 @@ MI_360_2K_PRO = "chuangmi.camera.021a04"
 MI_360_1080P = "chuangmi.camera.046a01"
 PTZ_SE_PLUS = "chuangmi.camera.026c02"
 C700 = "chuangmi.camera.081ae2"
+IPC013D = "chuangmi.camera.ipc013d"
 VERIFIED = {
     "chuangmi.camera.029a02",
     MI_360_2K_PRO,
@@ -29,6 +30,7 @@ VERIFIED = {
     "chuangmi.camera.060a02",
     "chuangmi.camera.079ae2",
     C700,
+    IPC013D,
 }
 EXPERIMENTAL = {"chuangmi.camera.ipc020"}
 
@@ -99,6 +101,7 @@ class Ip029aTests(unittest.TestCase):
         self.assertEqual(model_names["chuangmi.camera.075ae1"], "Xiaomi Outdoor Camera CW100 Dual")
         self.assertEqual(model_names["chuangmi.camera.079ae2"], "Xiaomi Smart Camera C701")
         self.assertEqual(model_names[C700], "Xiaomi Smart Camera C700")
+        self.assertEqual(model_names[IPC013D], "Xiaomi Smart Camera ipc013d")
         self.assertEqual(model_names["xiaomi.camera.c01a01"], "Xiaomi Smart Camera C300")
         self.assertIn("chuangmi.camera.075ae1", consts["DUAL_LENS_MODELS"])
 
