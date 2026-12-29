@@ -17,6 +17,7 @@ MI_360_2K_PRO = "chuangmi.camera.021a04"
 MI_360_1080P = "chuangmi.camera.046a01"
 PTZ_SE_PLUS = "chuangmi.camera.026c02"
 C700 = "chuangmi.camera.081ae2"
+IPC013D = "chuangmi.camera.ipc013d"
 VERIFIED = {
     "chuangmi.camera.029a02",
     MI_360_2K_PRO,
@@ -29,6 +30,7 @@ VERIFIED = {
     "chuangmi.camera.060a02",
     "chuangmi.camera.079ae2",
     C700,
+    IPC013D,
 }
 EXPERIMENTAL = {"chuangmi.camera.ipc020"}
 
@@ -83,6 +85,7 @@ class Ip029aTests(unittest.TestCase):
             "", "random.camera", "chuangmi.camera.ipc019", "chuangmi.camera.039c01",
             "chuangmi.camera.ip026c", "chuangmi.camera.026c01", "chuangmi.camera.026c02x",
             "chuangmi.camera.081ae1", "chuangmi.camera.081ae2x", "chuangmi.camera.81ac1",
+            "chuangmi.camera.ipc013", "chuangmi.camera.ipc013dx",
             "chuangmi.camera.075ae1", "mxiang.camera.mod13",
         ):
             with self.subTest(model=model):
@@ -99,6 +102,7 @@ class Ip029aTests(unittest.TestCase):
         self.assertEqual(model_names["chuangmi.camera.075ae1"], "Xiaomi Outdoor Camera CW100 Dual")
         self.assertEqual(model_names["chuangmi.camera.079ae2"], "Xiaomi Smart Camera C701")
         self.assertEqual(model_names[C700], "Xiaomi Smart Camera C700")
+        self.assertEqual(model_names[IPC013D], "Xiaomi Mijia Smart IP Camera H.265 1080P")
         self.assertEqual(model_names["xiaomi.camera.c01a01"], "Xiaomi Smart Camera C300")
         self.assertIn("chuangmi.camera.075ae1", consts["DUAL_LENS_MODELS"])
 

@@ -1,7 +1,7 @@
 """Integration constants."""
 
 DOMAIN = "xiaomi_camera_native"
-VERSION = "0.3.24"
+VERSION = "0.3.25"
 CONF_USER_ID = "user_id"
 CONF_PASS_TOKEN = "pass_token"
 CONF_REGION = "region"
@@ -27,6 +27,7 @@ TARGET_MODELS = {
     "chuangmi.camera.075ae1": "Xiaomi Outdoor Camera CW100 Dual",
     "chuangmi.camera.079ae2": "Xiaomi Smart Camera C701",
     "chuangmi.camera.081ae2": "Xiaomi Smart Camera C700",
+    "chuangmi.camera.ipc013d": "Xiaomi Mijia Smart IP Camera H.265 1080P",
 }
 # Dual-lens MISS/CS2 cameras exposing a second stream via videoquality2.
 DUAL_LENS_MODELS = frozenset({"chuangmi.camera.075ae1"})

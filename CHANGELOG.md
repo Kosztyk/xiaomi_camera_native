@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.25 — Xiaomi Mijia Smart IP Camera H.265 1080P (CMSXJ13B)
+
+- Enable four single-step pan and tilt buttons and the popup D-pad for `chuangmi.camera.ipc013d`. Preserve the existing stream defaults and saved settings.
+- Check every verified model against its own hardware evidence. Cover all four commands in offline tests with live and temporary connections.
+- Thanks to [smarg120](https://github.com/Kosztyk/xiaomi_camera_native/pull/15#issuecomment-8173856554) for [PR #15](https://github.com/Kosztyk/xiaomi_camera_native/pull/15) and physical testing. [Hardware report](docs/PTZ_HARDWARE_VERIFICATION_2026-12-29_ipc013d.md) · [Release notes](RELEASE_NOTES_0.3.25.md)
+
 ## 0.3.24 — C700 controls, CW100 Dual streams and AW300 recognition
 
 - Add four single-step movement buttons and a popup D-pad for the C700 (`chuangmi.camera.081ae2`).

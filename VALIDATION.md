@@ -2,6 +2,10 @@
 
 This document distinguishes packaging checks from functional hardware testing.
 
+## Release validation (0.3.25)
+
+For the CMSXJ13B (`chuangmi.camera.ipc013d`), offline tests exercise all four single-step MISS commands with an active stream and a temporary control connection. They check that HD requests quality 2, the default transport remains Automatic and similar model IDs do not gain controls. Each verified model now has an explicit link to its hardware evidence in the regression suite. [Owner report](docs/PTZ_HARDWARE_VERIFICATION_2026-12-29_ipc013d.md) · [Release notes](RELEASE_NOTES_0.3.25.md)
+
 ## Release validation (0.3.24)
 
 Offline tests cover C700 single-step controls with live and temporary connections, the two CW100 Dual media requests, shared settings and a single alert poller. Reconnection tests simulate an IP change while the other lens is still connecting. Both lenses must retain the newer address and report consistent address information. The CW100 Dual and AW300 expose no movement controls. [Release notes](RELEASE_NOTES_0.3.24.md)
@@ -111,6 +115,8 @@ The GitHub workflow also runs the `HACS Validation` and
 `Hassfest Validation` jobs before publishing the release.
 
 ## Hardware and runtime compatibility
+
+In [PR #15](https://github.com/Kosztyk/xiaomi_camera_native/pull/15#issuecomment-8173856554), smarg120 confirmed all four directions from the buttons and popup D-pad on one CMSXJ13B (`chuangmi.camera.ipc013d`). The owner tested snapshots and reported zero reconnects on firmware `4.3.4_0509` over CS2/TCP. [Hardware report](docs/PTZ_HARDWARE_VERIFICATION_2026-12-29_ipc013d.md)
 
 In [issue #14](https://github.com/Kosztyk/xiaomi_camera_native/issues/14), mc2343 reported testing C700 pan and tilt (`chuangmi.camera.081ae2`) and CW100 Dual video (`chuangmi.camera.075ae1`) on physical cameras. The owner also reported that an AW300 worked with the integration. The AW300 identifier `mxiang.camera.mod13` comes from go2rtc's camera list. [Report and evidence limits](docs/CAMERA_REPORT_2026-12-26_issue_14.md)
 

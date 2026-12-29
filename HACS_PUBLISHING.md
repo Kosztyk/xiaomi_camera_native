@@ -4,14 +4,16 @@ Repository: https://github.com/Kosztyk/xiaomi_camera_native
 
 ## Review fixes and hardware evidence
 
-In v0.3.24 English translations match `strings.json`, runtime and manifest
+English translations match `strings.json`, runtime and manifest
 versions agree, and the root and bundled MIT licenses preserve Kosztyk
-and Alexey Khit attribution. Eleven of the thirteen listed CS2 models
+and Alexey Khit attribution. Twelve of the fourteen listed CS2 models
 have four movement directions enabled by default, including the C700
 (`chuangmi.camera.081ae2`). The CW100 Dual exposes two camera entities and
 the AW300 exposes one. Neither adds movement buttons.
 [Issue #14 hardware report and model IDs](docs/CAMERA_REPORT_2026-12-26_issue_14.md)
 
+The [CMSXJ13B hardware report](docs/PTZ_HARDWARE_VERIFICATION_2026-12-29_ipc013d.md)
+covers all four movement directions from the buttons and popup D-pad over CS2/TCP.
 The [SE+ hardware report](docs/PTZ_HARDWARE_VERIFICATION_2026-12-24_026c02.md)
 covers movement in all four directions and the popup D-pad on one camera over CS2/UDP.
 The [Mi 360° Camera (1080p) report](docs/PTZ_HARDWARE_VERIFICATION_2026-12-16_046a01.md)
@@ -43,7 +45,7 @@ Python checks** are successful. Address any findings before releasing.
 
 ## GitHub release
 
-The v0.3.24 release workflow publishes after the three validation jobs succeed on
+The v0.3.25 release workflow publishes after the three validation jobs succeed on
 `main` and the validated commit is still the branch head. The release includes
 an installable ZIP rooted at `custom_components/xiaomi_camera_native/`.
 HACS uses the tagged repository. Confirm that the tag points to the validated commit.

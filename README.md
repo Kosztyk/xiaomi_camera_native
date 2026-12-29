@@ -6,7 +6,9 @@
 
 Xiaomi Camera Native streams compatible cameras to Home Assistant over the local network. It uses **MISS over CS2** on most supported cameras and offers opt-in **TUTK LAN streaming and horizontal pan** for the China-region IMILAB outdoor PTZ camera `chuangmi.camera.ipc020`. [ipc020 setup and hardware results](docs/IPC020.md)
 
-**New in 0.3.24** — The C700 gains pan and tilt controls, the [CW100 Dual](#use-both-cw100-dual-lenses) provides a separate view for each lens, and the AW300 appears by name. Thanks to [mc2343 for the contribution and hardware feedback](https://github.com/Kosztyk/xiaomi_camera_native/issues/14). [Release notes](RELEASE_NOTES_0.3.24.md)
+**New in 0.3.25** — The Xiaomi Mijia Smart IP Camera H.265 1080P (CMSXJ13B, `chuangmi.camera.ipc013d`) now has four movement buttons and a D-pad in the camera popup. Thanks to [smarg120 for contributing and testing the controls](https://github.com/Kosztyk/xiaomi_camera_native/pull/15#issuecomment-8173856554). [Release notes](RELEASE_NOTES_0.3.25.md)
+
+**0.3.24** — The C700 gains pan and tilt controls, the [CW100 Dual](#use-both-cw100-dual-lenses) provides a separate view for each lens, and the AW300 appears by name. Thanks to [mc2343 for the contribution and hardware feedback](https://github.com/Kosztyk/xiaomi_camera_native/issues/14). [Release notes](RELEASE_NOTES_0.3.24.md)
 
 **0.3.23** — The Xiaomi Smart Camera PTZ Version SE+ (`chuangmi.camera.026c02`) now has four movement buttons and a popup D-pad. Thanks to [abonyi91 for testing all four directions](https://github.com/Kosztyk/xiaomi_camera_native/issues/13#issuecomment-8040393036). [Release notes](RELEASE_NOTES_0.3.23.md)
 
@@ -52,6 +54,7 @@ No go2rtc process, bridge container, add-on or Xiaomi native SDK is required by 
 | Xiaomi Smart Camera C200 | `chuangmi.camera.046c04` | MISS/CS2 | Left, right, up, down | HD, quality 3 |
 | Xiaomi Smart Camera C300 | `xiaomi.camera.c01a01` | MISS/CS2 | Left, right, up, down | Automatic, quality 0 |
 | Xiaomi Smart Camera C301 | `mxiang.camera.c301` | MISS/CS2 | Left, right, up, down | Automatic, quality 0 |
+| Xiaomi Mijia Smart IP Camera H.265 1080P (CMSXJ13B) | `chuangmi.camera.ipc013d` | MISS/CS2 | Left, right, up, down | HD, quality 2 |
 | IMILAB C22 | `chuangmi.camera.060a02` | MISS/CS2 | Left, right, up, down | HD, quality 2 |
 | Xiaomi Smart Camera C700 | `chuangmi.camera.081ae2` | MISS/CS2 | Left, right, up, down | HD, quality 2 |
 | Xiaomi Smart Camera C701 | `chuangmi.camera.079ae2` | MISS/CS2 | Left, right, up, down | HD, quality 2 |
@@ -60,6 +63,8 @@ No go2rtc process, bridge container, add-on or Xiaomi native SDK is required by 
 | IMILAB outdoor PTZ (China) | `chuangmi.camera.ipc020` | TUTK/UDP, opt-in | Left and right, opt-in and live-only | HD |
 
 The integration creates movement buttons automatically for the CS2 models with directions listed above. The C700 controls apply only to `chuangmi.camera.081ae2`. The CW100 Dual and AW300 have no movement controls. [Contributor report and model ID sources](docs/CAMERA_REPORT_2026-12-26_issue_14.md)
+
+The [CMSXJ13B owner](docs/PTZ_HARDWARE_VERIFICATION_2026-12-29_ipc013d.md) confirmed physical movement in all four directions using the buttons and popup D-pad on firmware `4.3.4_0509` over CS2/TCP.
 
 The 2K Pro owner confirmed all four directions from the device buttons and the popup using a Europe (`de`) account on Home Assistant Core 2026.11.3. [Issue #7 field report](https://github.com/Kosztyk/xiaomi_camera_native/issues/7)
 
