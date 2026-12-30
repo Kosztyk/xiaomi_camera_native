@@ -65,7 +65,7 @@ class DirectionPolicyTests(unittest.TestCase):
             self.assertEqual(p.supported_pan_tilt_directions, ())
             self.assertFalse(p.supports_pan_tilt)
 
-    def test_verified_cs2_models_retain_all_four_buttons(self):
+    def test_verified_miss_models_retain_all_four_buttons(self):
         for model in sorted(VERIFIED):
             p = self.policy(model)
             self.assertEqual(p.supported_pan_tilt_directions, ("left", "right", "up", "down"))

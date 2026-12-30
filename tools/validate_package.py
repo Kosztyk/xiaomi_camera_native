@@ -9,7 +9,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DOMAIN = 'xiaomi_camera_native'
-RELEASE_VERSION = '0.3.25'
+RELEASE_VERSION = '0.3.26'
 REQUIRED_FIELDS = {'domain', 'documentation', 'issue_tracker', 'codeowners', 'name', 'version'}
 
 
@@ -31,6 +31,7 @@ def inspect_repository(root: Path = ROOT) -> list[str]:
     required('.github/workflows/validate.yml')
     required('VALIDATION.md')
     required('HACS_PUBLISHING.md')
+    required('docs/IPC019.md')
     required('docs/IPC020.md')
     required(f'RELEASE_NOTES_{RELEASE_VERSION}.md')
 

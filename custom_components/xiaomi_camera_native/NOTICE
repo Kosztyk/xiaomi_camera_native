@@ -1,4 +1,4 @@
-Xiaomi Camera Native 0.3.25
+Xiaomi Camera Native 0.3.26
 Copyright (c) 2026 Kosztyk
 
 This integration includes Python adaptations of Xiaomi protocol code from
@@ -45,3 +45,10 @@ These were adapted to a standalone Python module `protocol/tutk.py`.
 No TUTK proprietary native libraries or camera APK files are distributed.
 The ipc020 media handshake and left/right 0xF005 motor commands were exercised
 on physical hardware with v0.3.14b5. See docs/IPC020.md for the test evidence.
+
+The ipc019 implementation uses the following AlexxIT/go2rtc references under the MIT
+License, Copyright (c) 2022 Alexey Khit, at revision
+https://github.com/AlexxIT/go2rtc/commit/d9f8b7ab499831d312135a34bd5ed6d03cd776dc
+- internal/xiaomi/xiaomi.go for MISS vendor selection
+- pkg/tutk/session25.go for TUTK/25 command and media framing
+- pkg/xiaomi/miss/client.go for MISS authentication over TUTK

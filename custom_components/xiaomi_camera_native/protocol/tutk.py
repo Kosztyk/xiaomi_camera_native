@@ -1,11 +1,10 @@
-"""Opt-in pure-Python legacy TUTK LAN transport for ipc020.
+"""Direct TUTK LAN transport for MISS ipc019 and opt-in legacy ipc020.
 
 Protocol framing adapted from AlexxIT/go2rtc v1.9.15 pkg/tutk (MIT).
 No proprietary SDK, binary or external go2rtc process is needed.
 Only direct LAN address mode is implemented; relay/cloud discovery is not.
-The packet format is based on observed TUTK versions 16 and 25, and remains
-User-reported working on chuangmi.camera.ipc020 / firmware 4.0.9_0102;
-other hardware and firmware revisions remain unverified.
+The packet format is based on observed TUTK versions 16 and 25. See the
+ipc019 and ipc020 hardware reports for tested firmware and capabilities.
 """
 
 from __future__ import annotations
@@ -21,6 +20,7 @@ import time
 from collections.abc import Callable
 from contextlib import suppress
 from dataclasses import dataclass
+from typing import Self
 
 from .buffer import ByteLimitedQueue
 from .cloud import LegacyProvisioning
@@ -140,10 +140,10 @@ class TutkClient:
     class _Connection:
         protocol = 'tutk+udp'
 
-    def __init__(self, host: str, provision: LegacyProvisioning, on_status: Callable[[TutkStatus], None] | None) -> None:
+    def __init__(self, host: str, provision: LegacyProvisioning | None, on_status: Callable[[TutkStatus], None] | None) -> None:
         self.host = host
         self.provision = provision
-        self.status = TutkStatus(auth_mode=provision.auth_mode)
+        self.status = TutkStatus(auth_mode=provision.auth_mode if provision else 'miss')
         self.on_status = on_status or (lambda _value: None)
         self.connection = self._Connection()
         self._sock: socket.socket | None = None
@@ -161,7 +161,7 @@ class TutkClient:
             _MAX_QUEUE, _MAX_MEDIA_QUEUE_BYTES,
             lambda item: len(item[0]) + len(item[1]) if item else 0,
         )
-        self._responses: asyncio.Queue[bytes] = asyncio.Queue(12)
+        self._responses: asyncio.Queue[bytes | None] = asyncio.Queue(2)
         self._closed = False
         self._seq_ch0 = 0
         self._seq_ch1 = 0
@@ -178,7 +178,7 @@ class TutkClient:
         self._frame_size = 0
         self._frame = bytearray()
         self._key = None
-        if provision.auth_mode == 'signed':
+        if provision is not None and provision.auth_mode == 'signed':
             self._key = shared_key(provision.device_public, provision.private)
         self._started = False
 
@@ -192,8 +192,23 @@ class TutkClient:
         quality: str = 'hd', start_video: bool = True,
         on_status: Callable[[TutkStatus], None] | None = None,
     ) -> TutkClient:
+        return await cls._dial_lan(
+            host, provision.uid, provision, quality=quality,
+            start_video=start_video, on_status=on_status,
+        )
+
+    @classmethod
+    async def _dial_lan(
+        cls, host: str, uid: str, provision: LegacyProvisioning | None, *,
+        quality: str = 'hd', start_video: bool = False,
+        on_status: Callable[[TutkStatus], None] | None = None,
+    ) -> Self:
         try:
             ip = ipaddress.IPv4Address(host)
+            if provision is None and (
+                not ip.is_private or ip.is_reserved or ip.packed[0] == 0
+            ):
+                raise ValueError()
             if ip.is_unspecified or ip.is_multicast or int(ip) == 0xFFFFFFFF:
                 raise ValueError()
         except ValueError:
@@ -205,28 +220,32 @@ class TutkClient:
             sock.bind(('0.0.0.0', 0))
             self._sock = sock
             self._stage('lan_discovery')
-            packet = connect_by_uid(provision.uid, self._sid, 1)
+            packet = connect_by_uid(uid, self._sid, 1)
             result = await self._exchange(
                 lambda d: len(d) >= 60 and d[8:12] == b'\x02\x06\x12\x00', packet
             )
             self._version = result[2]
             self.status.sdk = f'TUTK/{self._version}'
             self._stage('lan_handshake')
-            await self._send(connect_by_uid(provision.uid, self._sid, 2))
+            await self._send(connect_by_uid(uid, self._sid, 2))
             self._sid16 = bytearray(16)
             self._sid16[:2] = self._sid[:2]
             self._sid16[4] = 0x0C
             self._sid16[8:] = self._sid
             self._stage('p2p_authentication')
-            username = (
-                json.dumps({'public_key': provision.public.hex(), 'sign': provision.sign, 'account': 'admin'}, separators=(',', ':'))
-                if provision.auth_mode == 'signed' else 'admin'
-            )
-            password = provision.password if provision.auth_mode == 'password' else ''
+            if provision is None:
+                # The MISS service selector is followed by signed MISS login.
+                username, password = 'Miss', 'client'
+            else:
+                username = (
+                    json.dumps({'public_key': provision.public.hex(), 'sign': provision.sign, 'account': 'admin'}, separators=(',', ':'))
+                    if provision.auth_mode == 'signed' else 'admin'
+                )
+                password = provision.password if provision.auth_mode == 'password' else ''
             s1 = self._client_start(0, username, password)
             s2 = self._client_start(1, username, password)
             await self._exchange(lambda d: len(d) >= 84 and d[28] == 0 and d[29] in (0x14,0x21), s1, s2)
-            self._stage('authenticated')
+            self._stage('authenticated' if provision is not None else 'miss_authentication')
             self._read_task = asyncio.create_task(self._receiver())
             if start_video:
                 await self.start_media(quality)
@@ -350,7 +369,7 @@ class TutkClient:
             self.status.ptz_unmatched_acks += 1
             self.on_status(self.status)
 
-    async def _send_control(self, ctrl: int, payload: bytes, *, motor: bool = False) -> None:
+    async def _send_control(self, ctrl: int, payload: bytes, *, motor: bool = False, single_send: bool = False) -> None:
         if len(payload) > 900:
             raise ProtocolError('TUTK IO control too large')
         async with self._control_lock:
@@ -399,6 +418,8 @@ class TutkClient:
                 for _ in range(attempts):
                     sent_at = time.monotonic()
                     await self._write_session(0, msg)
+                    if single_send:
+                        return
                     try:
                         await asyncio.wait_for(self._cmd_ack.wait(), 1.25)
                     except TimeoutError:
@@ -418,12 +439,14 @@ class TutkClient:
                 self._cmd_ack.clear()
 
     async def start_media(self, quality: str = 'hd') -> None:
-        """Try IMILAB A1 legacy media sequence, unverified for ipc020."""
+        """Start the legacy IMILAB video sequence for ipc020."""
+        if self.provision is None:
+            raise ProtocolError('Legacy media commands are unavailable for MISS')
         if quality not in {'hd','sd','auto','0','1','2','3','4','5'}:
             raise ProtocolError('Invalid legacy video quality')
         self._stage('media_start')
         value = {'hd': 3,'sd': 1,'auto': 0}.get(quality, int(quality) if quality.isdigit() else 3)
-        # Existing IMILAB A1 command sequence; not yet verified for ipc020.
+        # Existing IMILAB A1 command sequence for ipc020.
         # Issue all three commands even if a firmware does not acknowledge one,
         # so one unsupported audio command cannot mask a usable video command.
         results: list[str] = []
@@ -444,11 +467,18 @@ class TutkClient:
         self._stage('waiting_for_video')
 
     def _put_frame(self, frame_info: bytes, payload: bytes) -> None:
+        if self.provision is None and self.status.stage not in (
+            'miss_media_start', 'waiting_for_video', 'receiving_video'
+        ):
+            return
         if len(frame_info) < 1 or len(payload) < 1 or len(payload) > _MAX_VIDEO_FRAME:
             self.status.malformed_packets += 1
             return
         try:
             self._media.put_nowait((frame_info, payload))
+            if self.status.stage == 'miss_media_start':
+                # Some devices send media before acknowledging the start.
+                self._cmd_ack.set()
         except asyncio.QueueFull:
             self.status.dropped_packets += 1
 
@@ -507,11 +537,10 @@ class TutkClient:
         await self._write_session(0, self._msg(out))
 
     async def _handle_v25_chunk(self, cmd: bytes) -> None:
-        if len(cmd) < 40:
-            return
         flags = cmd[1]
         cmd2 = cmd[16:] if flags & 8 else cmd[8:]
         if len(cmd2) < 20:
+            self.status.malformed_packets += 1
             return
         seq = struct.unpack_from('<H', cmd2, 2)[0]
         distance = (seq - self._reorder_seq) & 0xFFFF
@@ -540,6 +569,7 @@ class TutkClient:
         flags = cmd[1]
         cmd2 = cmd[16:] if flags & 8 else cmd[8:]
         if len(cmd2) < 20:
+            self.status.malformed_packets += 1
             return
         seq = struct.unpack_from('<H', cmd2, 2)[0]
         chunks = struct.unpack_from('<H', cmd2, 4)[0]
@@ -562,9 +592,32 @@ class TutkClient:
         await self._ack_counters()
         if len(self._frame) >= 33:
             self._put_frame(bytes(self._frame[-32:]), bytes(self._frame[:-32]))
+        else:
+            self.status.malformed_packets += 1
         self._frame.clear()
 
+    def _receive_application_reply(self, data: bytes) -> None:
+        # Keep only the expected login reply, never unsolicited vendor data.
+        if self.status.stage != 'miss_authentication':
+            return
+        if len(data) < 4 or struct.unpack_from('<I', data)[0] != 0x101:
+            return
+        self._cmd_ack.set()
+        if self._responses.empty():
+            self._responses.put_nowait(data.rstrip(b'\x00'))
+
     async def _handle_ch0(self, cmd: bytes) -> None:
+        if self._version >= 25 and cmd[:1] == b'\x09' and len(cmd) >= 14:
+            ack = struct.unpack_from('<H', cmd, 12)[0]
+            if self._seq_cmd > ack:
+                self._control_ack(cmd, counter=True)
+            return
+        if self._version >= 25 and cmd[:2] == b'\x0a\x08' and len(cmd) >= 10:
+            out = bytearray(20)
+            out[:4] = b'\x0b\x00\x0b\x00'
+            out[8:10] = cmd[8:10]
+            await self._write_session(0, self._msg(out))
+            return
         if len(cmd) < 24:
             self.status.malformed_packets += 1
             return
@@ -572,23 +625,22 @@ class TutkClient:
             if cmd[0] in (3,5,7):
                 await self._handle_v25_chunk(cmd)
             elif cmd[0] == 0:
-                self._recv_cmd2 = struct.unpack_from('<H', cmd, 2)[0]
+                # MISS Session25 reports the previous receive counter. Keep
+                # legacy ipc020 counter timing unchanged.
+                counter = struct.unpack_from('<H', cmd, 2)[0]
+                if self.provision is not None:
+                    self._recv_cmd2 = counter
                 await self._ack_counters()
+                self._recv_cmd2 = counter
                 if cmd[1] == 0x71:
                     self._control_ack(cmd)
-            elif cmd[0] == 9:
-                ack = struct.unpack_from('<H', cmd, 12)[0]
-                if self._seq_cmd > ack:
-                    self._control_ack(cmd, counter=True)
-            elif cmd[:2] == b'\x0a\x08':
-                out = bytearray(20)
-                out[:4] = b'\x0b\x00\x0b\x00'
-                out[8:10] = cmd[8:10]
-                await self._write_session(0, self._msg(out))
+                elif cmd[1] == 0x70:
+                    self._receive_application_reply(cmd[28:])
             return
         if cmd[:2] == b'\x00\x71':
             self._control_ack(cmd)
         elif cmd[:2] == b'\x00\x70':
+            self._receive_application_reply(cmd[24:])
             # Count only explicitly recognized TUTK vendor control IDs. These
             # inbound messages contain no trustworthy motor-position result.
             if len(cmd) >= 28 and struct.unpack_from('<I', cmd, 24)[0] == 0xF005:
@@ -666,6 +718,8 @@ class TutkClient:
         finally:
             with suppress(asyncio.QueueFull):
                 self._media.put_nowait(None)
+            with suppress(asyncio.QueueFull):
+                self._responses.put_nowait(None)
 
     async def read_video(self, timeout: float = 15) -> VideoPacket:
         deadline = asyncio.get_running_loop().time() + timeout
@@ -714,6 +768,8 @@ class TutkClient:
         )
 
     async def pan_tilt(self, direction: str) -> None:
+        if self.provision is None:
+            raise ProtocolError('Legacy movement commands are unavailable for MISS')
         # This client is restricted to ipc020, which physically
         # has a horizontal motor only. No 0xF005 tilt operations are valid here.
         if direction not in ('left', 'right'):
@@ -752,3 +808,72 @@ class TutkClient:
                 self._sock = None
             with suppress(asyncio.QueueFull):
                 self._media.put_nowait(None)
+            with suppress(asyncio.QueueFull):
+                self._responses.put_nowait(None)
+
+
+class MissTutkConnection(TutkClient):
+    """Expose the MISS command and media channels over one TUTK LAN socket."""
+
+    protocol = 'tutk+udp'
+
+    @classmethod
+    async def dial(
+        cls, host: str, uid: str, on_status: Callable[[TutkStatus], None] | None = None
+    ) -> MissTutkConnection:
+        return await cls._dial_lan(host, uid, None, on_status=on_status)
+
+    @property
+    def connected(self) -> bool:
+        return not self._closed and self._read_task is not None and not self._read_task.done()
+
+    async def write_command(self, command: int, data: bytes, *, retry: bool = True) -> None:
+        if not self.connected:
+            raise TransportError('TUTK session closed')
+        if command == 0x100 and self.status.stage == 'miss_authentication':
+            await self._send_control(command, data)
+        elif command == 0x1001 and retry and not self._started:
+            self._stage('miss_media_start')
+            await self._send_control(command, data)
+            self._started = True
+            self._stage('waiting_for_video')
+        elif command == 0x1001 and not retry and self.video_ready:
+            await self._send_control(command, data, single_send=True)
+        else:
+            raise ProtocolError('Unexpected command for current TUTK session')
+
+    async def read_channel(self, channel: int, timeout: float | None = 15) -> bytes:
+        if channel not in (0, 2):
+            raise ProtocolError('Unsupported TUTK channel')
+        if not self.connected:
+            raise TransportError('TUTK session closed')
+        try:
+            if channel == 0:
+                reply = await asyncio.wait_for(self._responses.get(), timeout)
+                if reply is None:
+                    raise TransportError('TUTK command channel closed')
+                return reply
+            item = await asyncio.wait_for(self._media.get(), timeout)
+        except TimeoutError:
+            if channel == 0:
+                raise TransportError('TUTK connected but MISS login timed out') from None
+            self._stage('no_video_frames')
+            raise TransportError('MISS over TUTK received no video frames') from None
+        if item is None:
+            raise TransportError('TUTK media channel closed')
+        header, payload = item
+        if len(header) != 32:
+            self.status.malformed_packets += 1
+            self._stage('invalid_media_header')
+            raise ProtocolError('Invalid MISS over TUTK media header')
+        # TUTK delivers the 32-byte MISS header as a trailer. The reassembled
+        # and bounded frame gives its actual wire length, including the nonce.
+        return struct.pack('<I', len(payload)) + header[4:] + payload
+
+    def video_received(self) -> None:
+        """Only authenticated, decoded video counts toward motor readiness."""
+        self.status.video_packets += 1
+        if self.status.video_packets == 1:
+            self._stage('receiving_video')
+        elif self.status.video_packets % 100 == 0:
+            self.on_status(self.status)

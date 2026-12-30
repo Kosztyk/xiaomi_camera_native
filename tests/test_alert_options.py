@@ -1,4 +1,4 @@
-"""Offline checks for the per-camera Mi Home alert settings."""
+"""Offline checks for the per-camera profile and Mi Home alert settings."""
 
 from dataclasses import asdict, dataclass
 import ipaddress
@@ -105,6 +105,36 @@ class AlertOptionsTests(unittest.IsolatedAsyncioTestCase):
         self.assertIs(profiles["a"]["alerts_enabled"], False)
         self.assertEqual(profiles["a"]["alert_interval"], 300)
         self.assertEqual(profiles["b"], {"alerts_enabled": True, "alert_interval": 180})
+
+    async def test_only_ipc020_retains_experimental_options(self):
+        for model in (IPC020, "chuangmi.camera.ipc019", "chuangmi.camera.ipc019e", "chuangmi.camera.046c04"):
+            with self.subTest(model=model):
+                self.flow.config_entry.data["devices"][0]["model"] = model
+                result = await self.flow.async_step_profile()
+                fields = {key for key in result["data_schema"] if key.startswith("experimental_")}
+                expected = {"experimental_legacy_tutk", "experimental_pan_tilt"} if model == IPC020 else set()
+                self.assertEqual(fields, expected)
+
+    async def test_ipc019_profile_save_retires_only_beta_switches(self):
+        entry = self.flow.config_entry
+        entry.data["devices"][0]["model"] = "chuangmi.camera.ipc019"
+        entry.options["discovery_revision"] = 3
+        profile = {
+            "host": "192.0.2.10", "auto_update_ip": False, "height": 720,
+            "quality": "sd", "transport": "tcp", "alerts_enabled": True, "alert_interval": 180,
+        }
+        for lan, movement in ((True, False), (True, True), (False, True), (False, False)):
+            with self.subTest(lan=lan, movement=movement):
+                old = {**profile, "experimental_miss_tutk": lan, "experimental_ipc019_ptz": movement}
+                entry.options["profiles"]["a"] = dict(old)
+                await self.flow.async_step_profile()
+                self.assertEqual(self.defaults["transport"], "tcp")
+                self.assertEqual(self.defaults["quality"], "sd")
+                saved = await self.flow.async_step_profile({"height": "1080"})
+                self.assertEqual(entry.options["profiles"]["a"], old)
+                self.assertEqual(saved["data"]["profiles"]["a"], {**profile, "height": 1080})
+                self.assertEqual(saved["data"]["profiles"]["b"], entry.options["profiles"]["b"])
+                self.assertEqual(saved["data"]["discovery_revision"], 3)
 
     async def test_interval_bounds_and_whole_seconds(self):
         for invalid in (29, 301, 30.5, None, float("nan")):

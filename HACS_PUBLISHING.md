@@ -12,6 +12,11 @@ have four movement directions enabled by default, including the C700
 the AW300 exposes one. Neither adds movement buttons.
 [Issue #14 hardware report and model IDs](docs/CAMERA_REPORT_2026-12-26_issue_14.md)
 
+The [Xiaomi Smart Camera PTZ report](docs/IPC019.md#hardware-verification)
+covers video and movement on `chuangmi.camera.ipc019` over TUTK/25.
+The integration uses the offered TUTK or CS2 transport automatically and
+enables four movement controls during live video.
+
 The [CMSXJ13B hardware report](docs/PTZ_HARDWARE_VERIFICATION_2026-12-29_ipc013d.md)
 covers all four movement directions from the buttons and popup D-pad over CS2/TCP.
 The [SE+ hardware report](docs/PTZ_HARDWARE_VERIFICATION_2026-12-24_026c02.md)
@@ -45,7 +50,7 @@ Python checks** are successful. Address any findings before releasing.
 
 ## GitHub release
 
-The v0.3.25 release workflow publishes after the three validation jobs succeed on
+The v0.3.26 release workflow publishes after the three validation jobs succeed on
 `main` and the validated commit is still the branch head. The release includes
 an installable ZIP rooted at `custom_components/xiaomi_camera_native/`.
 HACS uses the tagged repository. Confirm that the tag points to the validated commit.

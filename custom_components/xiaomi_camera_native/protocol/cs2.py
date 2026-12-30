@@ -293,7 +293,11 @@ class CS2Connection:
         except (OSError, TimeoutError, TransportError):
             self._fail(TransportError("Camera keepalive failed"))
 
-    async def write_command(self, command: int, data: bytes) -> None:
+    @property
+    def connected(self) -> bool:
+        return not self._closed and self._error is None
+
+    async def write_command(self, command: int, data: bytes, *, retry: bool = True) -> None:
         async with self._command_lock:
             seq = self._sequence
             self._sequence = (seq + 1) & 0xFFFF
@@ -304,7 +308,7 @@ class CS2Connection:
             event = asyncio.Event()
             self._ack = (seq, event)
             try:
-                for _ in range(5):
+                for _ in range(5 if retry else 1):
                     await self._send(packet)
                     try:
                         await asyncio.wait_for(event.wait(), 1)

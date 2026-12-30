@@ -54,6 +54,7 @@ class VideoHardeningTests(unittest.IsolatedAsyncioTestCase):
                 client._sock = sock
                 client._commands_task = client._read_task = Mock()
                 client._media = asyncio.Queue()
+                client._responses = asyncio.Queue()
                 client.connection = SimpleNamespace(close=AsyncMock())
                 closing = asyncio.create_task(client.close())
                 await asyncio.wait_for(joining.wait(), 1)

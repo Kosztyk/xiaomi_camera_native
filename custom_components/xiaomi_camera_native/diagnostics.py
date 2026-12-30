@@ -4,6 +4,18 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
 from .const import DUAL_LENS_MODELS, VERSION
+from .protocol.session import CameraSession
+
+
+def ipc019_attributes(session: CameraSession) -> dict[str, str | int]:
+    """Share only the transport labels and packet counters with the camera entity."""
+    return {
+        "miss_vendor": session.miss_vendor,
+        "miss_tutk_stage": session.miss_tutk_stage,
+        "miss_tutk_sdk": session.miss_tutk_sdk,
+        "miss_tutk_dropped_packets": session.miss_tutk_dropped_packets,
+        "miss_tutk_malformed_packets": session.miss_tutk_malformed_packets,
+    }
 
 
 async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ConfigEntry) -> dict:
@@ -30,6 +42,11 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ConfigE
                 "encoder_restarts": session.encoder_restarts,
                 "encoder_dropped_frames": session.encoder_dropped_frames,
                 "last_error": session.last_error,
+                **(
+                    ipc019_attributes(session)
+                    if session.device.model == "chuangmi.camera.ipc019"
+                    else {}
+                ),
                 **(
                     {"ipc020_legacy_probe": session.legacy_probe_status,
                       "ipc020_tutk_test_enabled": session.options.experimental_legacy_tutk,

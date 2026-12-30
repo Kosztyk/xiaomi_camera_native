@@ -12,6 +12,7 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import DOMAIN, DUAL_LENS_MODELS, TARGET_MODELS
+from .diagnostics import ipc019_attributes
 from .protocol.session import CameraSession, LoopbackServer
 from .protocol.snapshot import (
     SNAPSHOT_CACHE_SECONDS,
@@ -105,6 +106,8 @@ class NativeXiaomiCamera(Camera):
         }
         if session.device.model in DUAL_LENS_MODELS:
             attributes["channel"] = session.channel + 1
+        if session.device.model == "chuangmi.camera.ipc019":
+            attributes.update(ipc019_attributes(session))
         if session.device.model == "chuangmi.camera.ipc020":
             attributes["ipc020_legacy_probe"] = session.legacy_probe_status
             attributes["ipc020_tutk_test_enabled"] = session.options.experimental_legacy_tutk

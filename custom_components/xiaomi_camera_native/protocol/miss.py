@@ -5,12 +5,17 @@ from __future__ import annotations
 import asyncio
 import json
 import struct
+from collections.abc import Callable
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 from .cloud import Provisioning
 from .crypto import decode_media, encode_media, shared_key
 from .cs2 import CS2Connection
 from .errors import ProtocolError, TransportError
+
+if TYPE_CHECKING:
+    from .tutk import MissTutkConnection, TutkStatus
 
 PAN_TILT_OPERATIONS = {"left": 1, "right": 2, "up": 3, "down": 4}
 # Models with owner-reported movement using the native MISS controls.
@@ -29,15 +34,15 @@ PAN_TILT_MODELS = frozenset(
         "chuangmi.camera.079ae2",
         "chuangmi.camera.081ae2",
         "chuangmi.camera.ipc013d",
+        "chuangmi.camera.ipc019",
     }
 )
-# No unverified models are currently enabled for opt-in PTZ experiments.
-# Keep this separate mechanism for any explicitly authorized future field tests.
+# The older ipc020 uses a separate, optional horizontal pan command.
 EXPERIMENTAL_PAN_TILT_MODELS = frozenset({"chuangmi.camera.ipc020"})
 
 
 def pan_tilt_supported(model: str, *, experimental_enabled: bool = False) -> bool:
-    """Allow verified CS2 PTZ by default and honor the opt-in model list."""
+    """Allow verified MISS PTZ by default and honor the opt-in model list."""
     return model in PAN_TILT_MODELS or (
         experimental_enabled is True and model in EXPERIMENTAL_PAN_TILT_MODELS
     )
@@ -53,9 +58,12 @@ class VideoPacket:
 
 
 class MissClient:
-    def __init__(self, connection: CS2Connection, key: bytes) -> None:
+    def __init__(self, connection: CS2Connection | MissTutkConnection, key: bytes) -> None:
         self.connection = connection
         self.key = key
+        self._ipc019 = False
+        self._tutk = False
+        self._has_video = False
         self._commands_task: asyncio.Task[None] | None = None
 
     @classmethod
@@ -70,10 +78,23 @@ class MissClient:
         port: int = 32108,
         start_video: bool = True,
         channel: int = 0,
+        on_tutk_status: Callable[[TutkStatus], None] | None = None,
     ) -> MissClient:
         key = shared_key(provisioning.device_public, provisioning.private)
-        connection = await CS2Connection.connect(host, transport, port=port)
+        if provisioning.vendor == "tutk":
+            # Keep the optional adapter import local to avoid a module cycle.
+            from .tutk import MissTutkConnection
+
+            if model != "chuangmi.camera.ipc019" or channel != 0 or not start_video:
+                raise ProtocolError("MISS over TUTK requires an ipc019 video session")
+            connection = await MissTutkConnection.dial(host, provisioning.uid, on_tutk_status)
+        elif provisioning.vendor == "cs2":
+            connection = await CS2Connection.connect(host, transport, port=port)
+        else:
+            raise ProtocolError("Unsupported MISS transport")
         self = cls(connection, key)
+        self._ipc019 = model == "chuangmi.camera.ipc019"
+        self._tutk = provisioning.vendor == "tutk"
         try:
             request = json.dumps(
                 {
@@ -127,8 +148,12 @@ class MissClient:
         await self.connection.write_command(0x1001, encode_media(self.key, payload))
 
     async def read_video(self, timeout: float = 15) -> VideoPacket:
+        deadline = asyncio.get_running_loop().time() + timeout
         while True:
-            packet = await self.connection.read_channel(2, timeout)
+            remaining = deadline - asyncio.get_running_loop().time()
+            if remaining <= 0:
+                raise TransportError("No supported MISS video frames received")
+            packet = await self.connection.read_channel(2, remaining)
             if len(packet) < 40:
                 raise ProtocolError("Camera media header or cipher nonce is truncated")
             length, codec, seq, flags, timestamp = struct.unpack_from("<IIIIQ", packet)
@@ -137,14 +162,21 @@ class MissClient:
             if codec not in {4, 5}:
                 continue
             payload = decode_media(self.key, packet[32:])
+            self._has_video = True
+            if self._tutk:
+                self.connection.video_received()
             return VideoPacket(codec, seq, flags, timestamp, payload)
+
+    @property
+    def video_ready(self) -> bool:
+        return self._has_video and self.connection.connected
 
     async def pan_tilt(self, direction: str) -> None:
         """Send exactly one motor step on the existing encrypted connection.
 
         The JSON operation is the MISS 0x112 command, not a MiOT property.
-        Transport delivery does not establish the physical camera position;
-        firmware does not consistently return an application acknowledgement.
+        The integration discards application replies after login. A successful
+        write cannot confirm that the camera physically moved.
         Never retry a motor step on a fresh connection after an error.
         """
         if not isinstance(direction, str) or direction not in PAN_TILT_OPERATIONS:
@@ -155,7 +187,12 @@ class MissClient:
                 {"operation": PAN_TILT_OPERATIONS[direction]}, separators=(",", ":")
             ).encode()
         )
-        await self.connection.write_command(0x1001, encode_media(self.key, payload))
+        if self._ipc019:
+            if not self.video_ready:
+                raise ProtocolError("Open live video before using pan/tilt")
+            await self.connection.write_command(0x1001, encode_media(self.key, payload), retry=False)
+        else:
+            await self.connection.write_command(0x1001, encode_media(self.key, payload))
 
     async def _drain_commands(self) -> None:
         # Some firmware periodically sends status responses on channel zero.

@@ -12,6 +12,7 @@ import hashlib
 import json
 import re
 import secrets
+from collections.abc import Callable
 from dataclasses import dataclass
 from time import monotonic
 from typing import Any
@@ -45,6 +46,7 @@ MAX_CLOUD_BYTES = 8 * 1024 * 1024
 ALERT_AUTH_COOLDOWN = 300.0
 HTTP426_REFRESH_COOLDOWN = 60.0
 _HTTP426_REFRESH_RETRY_AT: dict[tuple[str, str], float] = {}
+_MISS_VENDORS = {1: "tutk", 3: "agora", 4: "cs2", 6: "mtp"}
 
 
 async def _read_limited(response: aiohttp.ClientResponse, limit: int) -> bytes:
@@ -132,11 +134,14 @@ class CameraDevice:
 
 @dataclass(repr=False)
 class Provisioning:
+    """Transient MISS credentials. Never persist or log these values."""
+
     public: bytes
     private: bytes
     device_public: bytes
     signature: str
     vendor: str
+    uid: str = ""
 
 
 @dataclass(repr=False)
@@ -700,7 +705,13 @@ class XiaomiCloud:
             return LegacyProvisioning(uid=uid, auth_mode="password", password=password)
         raise ProtocolError("Incomplete TUTK credentials from Xiaomi cloud")
 
-    async def provision(self, device: CameraDevice) -> Provisioning:
+    async def provision(
+        self,
+        device: CameraDevice,
+        *,
+        on_vendor: Callable[[str], None] | None = None,
+    ) -> Provisioning:
+        """Use Xiaomi's selected MISS transport and report only a safe vendor label."""
         if ".cateye." in device.model:
             # Battery cameras may need waking before session keys are issued.
             await self.request(
@@ -715,18 +726,36 @@ class XiaomiCloud:
                 "support_vendors": "TUTK_CS2_MTP",
             },
         )
-        if not isinstance(result, dict):
-            raise ProtocolError("Invalid Xiaomi camera provisioning response")
-        vendor = result.get("vendor", {})
-        if not isinstance(vendor, dict) or vendor.get("vendor") != 4:
-            raise ProtocolError(
-                "This camera does not offer CS2; TUTK and legacy cameras are not supported yet"
-            )
+        vendor = result.get("vendor") if isinstance(result, dict) else None
+        code = vendor.get("vendor") if isinstance(vendor, dict) else None
+        # Reject malformed types, including True, which compares equal to 1.
+        name = _MISS_VENDORS.get(code, "other") if type(code) is int else "invalid"
+        if on_vendor is not None:
+            on_vendor(name)
+        if name == "invalid":
+            raise ProtocolError("Xiaomi returned an invalid MISS vendor response")
+        uid = ""
+        if name == "tutk":
+            if device.model != "chuangmi.camera.ipc019":
+                raise ProtocolError("Xiaomi offered MISS over TUTK for an unsupported model")
+            params = vendor.get("vendor_params")
+            uid = params.get("p2p_id") if isinstance(params, dict) else None
+            if not isinstance(uid, str) or not re.fullmatch(r"[!-~]{1,36}", uid):
+                raise ProtocolError("Xiaomi returned an invalid MISS TUTK identifier")
+        elif name != "cs2":
+            if name == "other":
+                raise ProtocolError("Xiaomi offered an unknown MISS transport")
+            raise ProtocolError(f"Xiaomi offered an unsupported MISS transport ({name})")
         try:
             key = bytes.fromhex(result["public_key"])
             signature = result["sign"]
             if len(key) != 32 or not isinstance(signature, str) or not signature.strip():
                 raise ValueError
+            # The TUTK login must fit one bounded IO control message.
+            if name == "tutk" and (
+                len(signature) > 512 or not signature.isascii() or not signature.isprintable()
+            ):
+                raise ValueError
         except (KeyError, ValueError, TypeError):
             raise ProtocolError("Xiaomi returned invalid camera session keys") from None
-        return Provisioning(public, private, key, signature, "cs2")
+        return Provisioning(public, private, key, signature, name, uid)

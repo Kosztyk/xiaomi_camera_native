@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.26 — Xiaomi Smart Camera PTZ (ipc019)
+
+- Automatically use MISS over TUTK LAN or CS2 for `chuangmi.camera.ipc019`, according to the transport Xiaomi offers. Show the selected transport, connection stage and packet counts in diagnostics.
+- Enable left, right, up and down in the camera popup and on the device page. Each press sends a single step on the active video connection.
+- Remove both experimental `ipc019` switches. Existing camera entries and stream preferences carry over. The separate `ipc020` options stay unchanged.
+- Thanks to [J3G0](https://github.com/Kosztyk/xiaomi_camera_native/issues/16) for testing streaming and movement. [Setup and test results](docs/IPC019.md) · [Release notes](RELEASE_NOTES_0.3.26.md)
+
 ## 0.3.25 — Xiaomi Mijia Smart IP Camera H.265 1080P (CMSXJ13B)
 
 - Enable four single-step pan and tilt buttons and the popup D-pad for `chuangmi.camera.ipc013d`. Preserve the existing stream defaults and saved settings.

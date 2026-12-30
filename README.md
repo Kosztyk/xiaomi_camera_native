@@ -4,9 +4,11 @@
 
 **Direct Xiaomi camera streaming and pan/tilt controls for Home Assistant — without go2rtc.**
 
-Xiaomi Camera Native streams compatible cameras to Home Assistant over the local network. It uses **MISS over CS2** on most supported cameras and offers opt-in **TUTK LAN streaming and horizontal pan** for the China-region IMILAB outdoor PTZ camera `chuangmi.camera.ipc020`. [ipc020 setup and hardware results](docs/IPC020.md)
+Xiaomi Camera Native streams compatible cameras to Home Assistant over the local network. Most cameras use **MISS over CS2**. The Xiaomi Smart Camera PTZ [ipc019](docs/IPC019.md) also supports automatic **MISS over TUTK LAN**. The IMILAB [ipc020](docs/IPC020.md) offers optional TUTK LAN streaming and horizontal pan.
 
-**New in 0.3.25** — The Xiaomi Mijia Smart IP Camera H.265 1080P (CMSXJ13B, `chuangmi.camera.ipc013d`) now has four movement buttons and a D-pad in the camera popup. Thanks to [smarg120 for contributing and testing the controls](https://github.com/Kosztyk/xiaomi_camera_native/pull/15#issuecomment-8173856554). [Release notes](RELEASE_NOTES_0.3.25.md)
+**New in 0.3.26** — The Xiaomi Smart Camera PTZ (`chuangmi.camera.ipc019`) now streams and exposes four movement controls automatically. Open live view to use the device buttons or popup D-pad. Thanks to [J3G0 for testing streaming and movement](https://github.com/Kosztyk/xiaomi_camera_native/issues/16). [Release notes](RELEASE_NOTES_0.3.26.md)
+
+**0.3.25** — The Xiaomi Mijia Smart IP Camera H.265 1080P (CMSXJ13B, `chuangmi.camera.ipc013d`) now has four movement buttons and a D-pad in the camera popup. Thanks to [smarg120 for contributing and testing the controls](https://github.com/Kosztyk/xiaomi_camera_native/pull/15#issuecomment-8173856554). [Release notes](RELEASE_NOTES_0.3.25.md)
 
 **0.3.24** — The C700 gains pan and tilt controls, the [CW100 Dual](#use-both-cw100-dual-lenses) provides a separate view for each lens, and the AW300 appears by name. Thanks to [mc2343 for the contribution and hardware feedback](https://github.com/Kosztyk/xiaomi_camera_native/issues/14). [Release notes](RELEASE_NOTES_0.3.24.md)
 
@@ -28,13 +30,13 @@ Camera compatibility depends on model and firmware. The table below lists the co
 
 ## Features
 
-- Local video over CS2/UDP, CS2/TCP or, for `ipc020`, TUTK/UDP.
+- Local video over CS2/UDP or CS2/TCP, plus TUTK/UDP automatically on `ipc019` when selected by Xiaomi and optionally on `ipc020`.
 - Xiaomi account login, region selection, camera discovery and selection.
 - Password login with CAPTCHA and email/SMS verification handling, or reuse of an existing Mi Home account credential.
 - H.264 compatibility output through Home Assistant's FFmpeg, with configurable maximum resolution.
 - Original H.264/H.265 video output without transcoding.
 - A normal Home Assistant stream source for live view and snapshots.
-- Single-step movement in four directions on supported CS2 pan/tilt cameras and optional **left/right** on `ipc020`.
+- Single-step movement in four directions on supported CS2 cameras and `ipc019`, plus optional **left/right** on `ipc020`.
 - Adaptive circular movement controls below the video or floating over it on constrained displays; configurable opacity, drag positioning and 30-second auto-hide with tap-to-reveal.
 - Optional **Motion** and **Person** sensors and a **Last alert** time from the camera's Mi Home alerts.
 - One shared video connection and, when required, one encoder per active lens.
@@ -60,9 +62,12 @@ No go2rtc process, bridge container, add-on or Xiaomi native SDK is required by 
 | Xiaomi Smart Camera C701 | `chuangmi.camera.079ae2` | MISS/CS2 | Left, right, up, down | HD, quality 2 |
 | Xiaomi Outdoor Camera CW100 Dual | `chuangmi.camera.075ae1` | MISS/CS2 | None, two video entities | HD, quality 2 |
 | Xiaomi Outdoor Camera AW300 | `mxiang.camera.mod13` | MISS/CS2 | None | HD, quality 2 |
+| [Xiaomi Smart Camera PTZ](docs/IPC019.md) | `chuangmi.camera.ipc019` | Automatic MISS/TUTK over UDP or MISS/CS2 | Left, right, up, down during live video | HD, quality 2 |
 | IMILAB outdoor PTZ (China) | `chuangmi.camera.ipc020` | TUTK/UDP, opt-in | Left and right, opt-in and live-only | HD |
 
-The integration creates movement buttons automatically for the CS2 models with directions listed above. The C700 controls apply only to `chuangmi.camera.081ae2`. The CW100 Dual and AW300 have no movement controls. [Contributor report and model ID sources](docs/CAMERA_REPORT_2026-12-26_issue_14.md)
+The integration creates movement buttons automatically for the CS2 models with directions listed above and for `ipc019`. The C700 controls apply only to `chuangmi.camera.081ae2`. The CW100 Dual and AW300 have no movement controls. [Contributor report and model ID sources](docs/CAMERA_REPORT_2026-12-26_issue_14.md)
+
+The [ipc019 owner](docs/IPC019.md#hardware-verification) reported smooth H.265 video over TUTK/25 and working pan and tilt on firmware `4.3.9_0445`.
 
 The [CMSXJ13B owner](docs/PTZ_HARDWARE_VERIFICATION_2026-12-29_ipc013d.md) confirmed physical movement in all four directions using the buttons and popup D-pad on firmware `4.3.4_0509` over CS2/TCP.
 
@@ -176,6 +181,12 @@ Each lens starts on demand and has its own live view, snapshots and idle timer. 
 
 Watching both lenses in **H.264** mode runs two FFmpeg encoders. On a busy host, lower the maximum H.264 height or choose **Original** if your player supports the camera's codec.
 
+### Set up the Xiaomi Smart Camera PTZ ipc019
+
+Select the camera during setup, or keep the existing entry when upgrading. Xiaomi chooses the transport for each session. If Xiaomi selects TUTK, the integration connects over local UDP automatically. The **CS2 transport** preference applies only to CS2 sessions.
+
+Both `ipc019` beta switches have been removed. Their saved values are ignored, even when previously off. Open live view and wait for `pan_tilt_ready` to become true before moving the camera. [Setup and troubleshooting](docs/IPC019.md)
+
 ### Set up the IMILAB ipc020
 
 1. Add the camera from its Mi Home account region. The tested region was **China (`cn`)**.
@@ -183,7 +194,7 @@ Watching both lenses in **H.264** mode runs two FFmpeg encoders. On a busy host,
 3. To use movement controls, turn on **Enable horizontal pan (ipc020)**. Save and open the camera in a fresh browser tab after upgrading.
 4. Wait for live video. The popup offers only Left and Right, and the integration accepts presses once `pan_tilt_ready` becomes true.
 
-The TUTK option is specific to this model. [Full setup and troubleshooting](docs/IPC020.md)
+These legacy TUTK settings are specific to the `ipc020`. [Full setup and troubleshooting](docs/IPC020.md)
 
 ### H.264 output and CPU use
 
@@ -223,7 +234,7 @@ The pop-up enhancement follows Home Assistant's current camera dialog structure.
 
 ### Device buttons and automations
 
-CS2 cameras with pan and tilt expose four `button.*` entities.
+The `ipc019` and supported CS2 pan and tilt cameras expose four `button.*` entities.
 
 - **Pan left**
 - **Pan right**
@@ -232,7 +243,9 @@ CS2 cameras with pan and tilt expose four `button.*` entities.
 
 The `ipc020` provides **Pan left** and **Pan right** after both options are enabled. An upgrade removes old `ipc020` tilt entities created by early betas. Find the current entity IDs on the camera's device page. The standard `button.press` action can target them, and the popup resolves renamed buttons through the entity registry.
 
-CS2 movement reuses an active MISS connection. When the CS2 camera is idle, the integration opens a brief control-only connection and closes it after the step. The `ipc020` uses the current TUTK video session for horizontal pan and requires `pan_tilt_ready` before sending a command.
+The `ipc019` requires live video on both TUTK and CS2. Each press sends one command on the current video connection. The integration never retries a movement automatically. A successful write cannot confirm physical movement. [Setup and hardware results](docs/IPC019.md)
+
+Other CS2 pan and tilt cameras reuse an active MISS connection. When one of these cameras is idle, the integration opens a brief control-only connection and closes it after the step. The `ipc020` uses the current TUTK video session for horizontal pan and requires `pan_tilt_ready` before sending a command.
 
 Overlapping presses are rejected instead of queued. Movement commands are not automatically replayed on a new connection after a failure, because the camera may already have moved.
 
@@ -264,7 +277,7 @@ End-to-end playback in Apple Home has not been verified by this project.
 
 ## How streaming works
 
-Xiaomi's cloud supplies authentication and per-connection credentials. The integration connects over the LAN to receive MISS/CS2 video or, when enabled for `ipc020`, TUTK video. It refreshes an expired Xiaomi service token once and retries the camera credential request.
+Xiaomi's cloud supplies authentication and per-connection credentials. The integration connects over the LAN to receive video. The `ipc019` uses signed MISS authentication over TUTK or CS2. The `ipc020` uses its own legacy provisioning flow. The integration refreshes an expired Xiaomi service token once and retries the camera credential request.
 
 The video is packaged as MPEG-TS, optionally converted to H.264, and served to Home Assistant through an in-process endpoint bound to **127.0.0.1**. Home Assistant's built-in `stream` integration handles HLS playback.
 
@@ -283,6 +296,9 @@ Camera attributes include:
 | `channel` | CW100 Dual lens number, 1 or 2. Also included in the downloaded diagnostics. |
 | `connection_status` | Idle, connecting, streaming, reconnecting or error. |
 | `transport` | The negotiated transport, such as `cs2+udp`, `cs2+tcp` or `tutk+udp`. |
+| `miss_vendor` | Transport offered by Xiaomi for `ipc019`. |
+| `miss_tutk_stage`, `miss_tutk_sdk` | TUTK connection stage and protocol version on `ipc019`. |
+| `miss_tutk_dropped_packets`, `miss_tutk_malformed_packets` | TUTK packet counters on `ipc019`. |
 | `source_codec` | Incoming H.264 or H.265 video codec. |
 | `video_mode` | Configured H.264 or Original output mode. |
 | `frames_received` | Decrypted source frame count. |
@@ -290,7 +306,7 @@ Camera attributes include:
 | `last_error` | Latest video-session error. |
 | `pan_tilt_supported` | Whether any movement controls are enabled for this camera. |
 | `pan_tilt_directions` | Directions exposed by the camera's device buttons and popup. |
-| `pan_tilt_ready` | Whether a movement command is allowed now. For `ipc020`, the current session must be streaming. |
+| `pan_tilt_ready` | Whether a movement command is allowed now. For `ipc019` and `ipc020`, the current session must be streaming. |
 | `pan_tilt_experimental` | Compatibility attribute for the `ipc020` horizontal-pan opt-in. |
 | `last_ptz_error` | Latest movement-command error. |
 | `ip_address` | Current local camera address. |
@@ -306,6 +322,7 @@ Camera attributes include:
 | Authentication failure | Reauthenticate the integration; check the missing field names in the error without sharing their values. |
 | Xiaomi cloud HTTP 426 during setup | Update to v0.3.15 or later and restart Home Assistant. Home Assistant can retry the session refresh after a temporary login or API failure. Include the account region and setup error if the issue persists. |
 | CS2 handshake timeout | Check the camera address, LAN reachability and transport. Close competing camera viewers during the first test. |
+| `ipc019` reports a transport error | Check `miss_vendor` and `miss_tutk_stage`. For a LAN discovery timeout, check the camera address and local UDP connectivity from Home Assistant. [Troubleshooting](docs/IPC019.md#troubleshooting) |
 | `ipc020` provisioning fails with code `-6` | Enable **Use TUTK LAN transport (ipc020)**. See the [ipc020 guide](docs/IPC020.md#troubleshooting) for the next diagnostic fields. |
 | Missing or poor-quality C200 video | Try HD or explicit Quality 3. |
 | C300 or C301 does not produce video | Start with **Automatic** camera quality. If your C300 has **Quality 2** saved, switch to **Automatic** or **HD**. If the UDP stream stalls, select **TCP** under CS2 transport. |
@@ -353,7 +370,7 @@ During a failed read the affected camera's alert entities become unavailable and
 - No zoom, continuous PTZ, presets, calibration or position feedback.
 - No SD-card playback. Motion alerts come from the cloud, not directly from the camera.
 - No hardware transcoding or independent WebRTC server.
-- TUTK support is limited to direct LAN access for `chuangmi.camera.ipc020`. Other supported cameras use MISS/CS2.
+- TUTK support is limited to direct LAN access for `chuangmi.camera.ipc020` and `chuangmi.camera.ipc019`. Other supported cameras use MISS/CS2.
 - Cloud access remains necessary for connection provisioning.
 - Camera firmware and Home Assistant frontend compatibility require further testing.
 

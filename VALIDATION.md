@@ -2,6 +2,16 @@
 
 This document distinguishes packaging checks from functional hardware testing.
 
+## Release validation (0.3.26)
+
+The Xiaomi Smart Camera PTZ (`chuangmi.camera.ipc019`) now uses the transport offered by Xiaomi and exposes movement controls by default. Regression tests cover fresh installations, all four combinations of saved beta settings, preservation of existing camera preferences and isolation of the `ipc020` options. [Release notes](RELEASE_NOTES_0.3.26.md)
+
+Offline tests cover model and option isolation, Xiaomi vendor selection, signed MISS login, login rejection, reordered UDP media fragments, live-only controls, connection loss, and one-shot commands on CS2 and TUTK. The TUTK/25 loopback peer uses synthetic frames. A separate local video test runs the integration's media codec and FFmpeg pipeline with a synthetic 720p H.265 frame, H.264 output, a JPEG snapshot and four distinct motor requests.
+
+Run `python -m unittest discover -s tests`, `node --test tests/test_ipc020_frontend.js` and `python tools/validate_package.py`. Use `python tools/smoke_ipc019.py` for the additional loopback video test with FFmpeg (libx265 and libx264), aiohttp and cryptography installed.
+
+The simulated peer verifies the commands sent by the integration. For physical movement and cloud behavior, see the [owner report and its limitations](docs/IPC019.md#hardware-verification).
+
 ## Release validation (0.3.25)
 
 For the CMSXJ13B (`chuangmi.camera.ipc013d`), offline tests exercise all four single-step MISS commands with an active stream and a temporary control connection. They check that HD requests quality 2, the default transport remains Automatic and similar model IDs do not gain controls. Each verified model now has an explicit link to its hardware evidence in the regression suite. [Owner report](docs/PTZ_HARDWARE_VERIFICATION_2026-12-29_ipc013d.md) · [Release notes](RELEASE_NOTES_0.3.25.md)
@@ -115,6 +125,8 @@ The GitHub workflow also runs the `HACS Validation` and
 `Hassfest Validation` jobs before publishing the release.
 
 ## Hardware and runtime compatibility
+
+In [issue #16](https://github.com/Kosztyk/xiaomi_camera_native/issues/16), J3G0 reported smooth video over TUTK/25 and working pan and tilt with v0.3.26b1 on one `chuangmi.camera.ipc019` running firmware `4.3.9_0445`. The owner did not report separate results for each Home Assistant control, snapshots or idle reconnection. [Hardware report](docs/IPC019.md#hardware-verification)
 
 In [PR #15](https://github.com/Kosztyk/xiaomi_camera_native/pull/15#issuecomment-8173856554), smarg120 confirmed all four directions from the buttons and popup D-pad on one CMSXJ13B (`chuangmi.camera.ipc013d`). The owner tested snapshots and reported zero reconnects on firmware `4.3.4_0509` over CS2/TCP. [Hardware report](docs/PTZ_HARDWARE_VERIFICATION_2026-12-29_ipc013d.md)
 

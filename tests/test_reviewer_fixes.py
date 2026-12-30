@@ -4,7 +4,7 @@ import json
 import unittest
 from pathlib import Path
 
-from test_ip029a import C700, IPC013D, MI_360_2K_PRO, MI_360_1080P, PTZ_SE_PLUS, VERIFIED
+from test_ip029a import C700, IPC013D, IPC019, MI_360_2K_PRO, MI_360_1080P, PTZ_SE_PLUS, VERIFIED
 
 ROOT = Path(__file__).resolve().parents[1]
 COMP = ROOT / "custom_components/xiaomi_camera_native"
@@ -33,7 +33,7 @@ class ReviewerTests(unittest.TestCase):
     def test_versions(self):
         manifest = json.loads((COMP / "manifest.json").read_text())
         version = manifest["version"]
-        self.assertEqual(version, "0.3.25")
+        self.assertEqual(version, "0.3.26")
         self.assertIn(f'VERSION = "{version}"', (COMP / "const.py").read_text())
         self.assertIn('camera-controls.js?v={VERSION}', (COMP / "frontend.py").read_text())
         workflow = (ROOT / ".github/workflows/release.yml").read_text()
@@ -79,6 +79,12 @@ class ReviewerTests(unittest.TestCase):
         self.assertIn("https://github.com/Kosztyk/xiaomi_camera_native/pull/15#issuecomment-8173856554",
                       report_ipc013d)
         self.assertIn(IPC013D, validation)
+        report_ipc019 = (ROOT / "docs/IPC019.md").read_text()
+        self.assertIn("4.3.9_0445", report_ipc019)
+        for comment in ("8216944798", "8217001104"):
+            self.assertIn(f"https://github.com/Kosztyk/xiaomi_camera_native/issues/16#issuecomment-{comment}",
+                          report_ipc019)
+        self.assertIn(IPC019, validation)
 
         # New models need their own evidence. The October report covers three cameras.
         evidence = {
@@ -94,6 +100,7 @@ class ReviewerTests(unittest.TestCase):
             PTZ_SE_PLUS: report_026c02,
             C700: issue_14,
             IPC013D: report_ipc013d,
+            IPC019: report_ipc019,
         }
         self.assertEqual(set(evidence), VERIFIED)
         for model, document in evidence.items():

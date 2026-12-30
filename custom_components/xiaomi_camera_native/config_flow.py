@@ -306,20 +306,22 @@ class XiaomiCameraOptionsFlow(config_entries.OptionsFlow):
             else:
                 errors[CONF_ALERT_INTERVAL] = "invalid_alert_interval"
             if not errors:
+                updated = {
+                    **profile,
+                    **user_input,
+                    "height": height,
+                    CONF_ALERTS_ENABLED: alerts_enabled,
+                    CONF_ALERT_INTERVAL: interval,
+                }
+                if device["model"] == "chuangmi.camera.ipc019":
+                    # Retire beta choices on the next save, without requiring setup again.
+                    updated.pop("experimental_miss_tutk", None)
+                    updated.pop("experimental_ipc019_ptz", None)
                 return self.async_create_entry(
                     title="",
                     data={
                         **self.config_entry.options,
-                        CONF_PROFILES: {
-                            **profiles,
-                            self._did: {
-                                **profile,
-                                **user_input,
-                                "height": height,
-                                CONF_ALERTS_ENABLED: alerts_enabled,
-                                CONF_ALERT_INTERVAL: interval,
-                            },
-                        },
+                        CONF_PROFILES: {**profiles, self._did: updated},
                     },
                 )
         fields = {
@@ -349,8 +351,6 @@ class XiaomiCameraOptionsFlow(config_entries.OptionsFlow):
                 vol.Coerce(int), vol.Range(min=10, max=300)
             ),
         }
-        # ipc020 keeps separate opt-ins for TUTK and horizontal pan.
-        # CS2 models with verified pan/tilt expose all four directions by default.
         if device["model"] == "chuangmi.camera.ipc020":
             fields[
                 vol.Required("experimental_legacy_tutk", default=current["experimental_legacy_tutk"])

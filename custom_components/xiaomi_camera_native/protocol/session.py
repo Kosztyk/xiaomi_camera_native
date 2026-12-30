@@ -117,6 +117,11 @@ class CameraSession:
         self.last_error: str | None = None
         # Per-session, read-only compatibility test; never contains cloud secrets.
         self.legacy_probe_status: str = "not_run"
+        self.miss_vendor = "unknown"
+        self.miss_tutk_stage = "not_started"
+        self.miss_tutk_sdk = "unknown"
+        self.miss_tutk_dropped_packets = 0
+        self.miss_tutk_malformed_packets = 0
         self.legacy_tutk_stage: str = "not_enabled"
         self.legacy_tutk_auth_mode: str = "unknown"
         self.legacy_tutk_sdk: str = "unknown"
@@ -181,7 +186,7 @@ class CameraSession:
 
     @property
     def supported_pan_tilt_directions(self) -> tuple[str, ...]:
-        """Physical motor capabilities, additionally gated by test opt-ins.
+        """Available motor directions for this model and lens.
 
         ipc020 is a horizontal-pan-only camera, confirmed with Mi Home and
         native b3 hardware trials. Do not expose or send unsupported tilt.
@@ -205,9 +210,15 @@ class CameraSession:
 
     @property
     def pan_tilt_ready(self) -> bool:
-        """Legacy pan needs live video from the current connection."""
+        """The ipc019 and ipc020 require video on the current connection."""
         if self._closed or not self.supports_pan_tilt:
             return False
+        if self.device.model == "chuangmi.camera.ipc019":
+            return (
+                self.status == "streaming"
+                and isinstance(self._client, MissClient)
+                and self._client.video_ready
+            )
         if not self._uses_legacy_tutk:
             return True
         return (
@@ -259,6 +270,19 @@ class CameraSession:
         self.legacy_tutk_ptz_last_direction = status.ptz_last_direction
         self.on_state()
 
+    def _miss_vendor(self, vendor: str) -> None:
+        self.miss_vendor = vendor
+        if vendor != "tutk":
+            self.miss_tutk_stage = "not_selected"
+        self.on_state()
+
+    def _miss_tutk_status(self, status: TutkStatus) -> None:
+        self.miss_tutk_stage = status.stage
+        self.miss_tutk_sdk = status.sdk
+        self.miss_tutk_dropped_packets = status.dropped_packets
+        self.miss_tutk_malformed_packets = status.malformed_packets
+        self.on_state()
+
     async def _provision_camera(self) -> Provisioning | LegacyProvisioning:
         if self._uses_legacy_tutk:
             self.legacy_tutk_stage = "cloud_provisioning"
@@ -267,6 +291,14 @@ class CameraSession:
             self.legacy_probe_status = "legacy_p2p_credentials_available"
             self.legacy_tutk_auth_mode = credentials.auth_mode
             return credentials
+        if self.device.model == "chuangmi.camera.ipc019":
+            self.protocol = None
+            self.miss_vendor = "unknown"
+            self.miss_tutk_stage = "cloud_provisioning"
+            self.miss_tutk_sdk = "unknown"
+            self.miss_tutk_dropped_packets = 0
+            self.miss_tutk_malformed_packets = 0
+            return await self.cloud.provision(self.device, on_vendor=self._miss_vendor)
         try:
             return await self.cloud.provision(self.device)
         except CloudError as err:
@@ -327,6 +359,10 @@ class CameraSession:
                         quality=self.options.quality,
                         start_video=start_video,
                         channel=self.channel,
+                        on_tutk_status=(
+                            self._miss_tutk_status
+                            if self.device.model == "chuangmi.camera.ipc019" else None
+                        ),
                     )
             except (ProtocolError, TransportError, OSError, TimeoutError) as err:
                 if generation != self.address_updates:
@@ -362,8 +398,8 @@ class CameraSession:
         """Move one step without opening a competing video connection.
 
         Creation, motor writes and closure share a lock with the video task.
-        Verified MISS cameras can use short control-only connections. Legacy
-        TUTK pan uses the live video connection. Reject overlapping presses.
+        The ipc019 and ipc020 reuse an active video connection. Other MISS
+        models can use a short control-only connection. Reject overlapping presses.
         """
         if not isinstance(direction, str) or direction not in PAN_TILT_OPERATIONS:
             raise ProtocolError("Pan/tilt direction must be left, right, up or down")
@@ -371,8 +407,9 @@ class CameraSession:
             raise ProtocolError("This camera does not support the requested motor direction")
         if self._closed:
             raise TransportError("Camera integration is unloading")
-        live_video_required = "Open the live view and wait for video before using horizontal pan"
-        if self._uses_legacy_tutk and not self.pan_tilt_ready:
+        needs_video = self._uses_legacy_tutk or self.device.model == "chuangmi.camera.ipc019"
+        live_video_required = "Open the live view and wait for video before using pan/tilt"
+        if needs_video and not self.pan_tilt_ready:
             raise ProtocolError(live_video_required)
         if self._ptz_busy:
             raise TransportError("A pan/tilt command is still running; try again in a moment")
@@ -384,7 +421,7 @@ class CameraSession:
             async with asyncio.timeout(PAN_TILT_TIMEOUT), self._connection_lock:
                 if self._closed:
                     raise TransportError("Camera integration is unloading")
-                if self._uses_legacy_tutk and not self.pan_tilt_ready:
+                if needs_video and not self.pan_tilt_ready:
                     raise ProtocolError(live_video_required)
                 client = self._client
                 temporary = client is None
@@ -424,6 +461,8 @@ class CameraSession:
                 await client.close()
 
     def _state(self, status: str) -> None:
+        if status == "idle" and self.miss_tutk_stage == "receiving_video":
+            self.miss_tutk_stage = "idle"
         self.status = status
         self.on_state()
 

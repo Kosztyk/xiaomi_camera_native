@@ -44,7 +44,7 @@
       },
       "cameras": {
         "title": "Select cameras",
-        "description": "Select compatible CS2 cameras or the IMILAB ipc020. Enable the TUTK LAN option for ipc020 after setup. Set a local IPv4 address in camera options if discovery did not find one.",
+        "description": "Select your cameras. On ipc019, open live video to use pan and tilt. For ipc020, enable TUTK LAN in Configure a camera after setup. You can also enter a local IPv4 address there if discovery missed it.",
         "data": {
           "cameras": "Cameras"
         }
@@ -83,7 +83,7 @@
       },
       "profile": {
         "title": "Configure {camera}",
-        "description": "Automatically recover a changed IP from matching Home Assistant router trackers or Xiaomi discovery. Turn automatic updates off to keep a fixed IP. H.264 uses FFmpeg; the height setting applies to H.264 only. The verified CS2 models have four pan and tilt buttons. For ipc020, enable TUTK LAN to stream. You can also enable horizontal pan, which becomes available after the current live stream receives video.",
+        "description": "Automatic IP updates use matching Home Assistant router trackers or Xiaomi discovery. Turn them off to keep a fixed IP. The height setting applies only to H.264 output through FFmpeg.",
         "data": {
           "host": "Camera IPv4 address",
           "transport": "CS2 transport",
@@ -98,6 +98,9 @@
           "alert_interval": "Alert polling interval (seconds)"
         },
         "data_description": {
+          "transport": "This setting applies only to CS2. If Xiaomi selects TUTK for ipc019, the camera connects automatically over local UDP.",
+          "experimental_legacy_tutk": "Enable local TUTK streaming for the ipc020.",
+          "experimental_pan_tilt": "Enable TUTK LAN for this camera first. Left and right controls become available once live video starts.",
           "alerts_enabled": "Adds Motion, Person and Last alert sensors for this camera. Enable home monitoring in Mi Home. Home Assistant checks Xiaomi’s cloud even when nobody watches the video.",
           "alert_interval": "Choose 30 to 300 seconds. This setting applies only when cloud alerts are enabled."
         }
