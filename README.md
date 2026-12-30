@@ -6,7 +6,7 @@
 
 Xiaomi Camera Native streams compatible cameras to Home Assistant over the local network. Most cameras use **MISS over CS2**. The Xiaomi Smart Camera PTZ [ipc019](docs/IPC019.md) also supports automatic **MISS over TUTK LAN**. The IMILAB [ipc020](docs/IPC020.md) offers optional TUTK LAN streaming and horizontal pan.
 
-**New in 0.3.26** — The Xiaomi Smart Camera PTZ (`chuangmi.camera.ipc019`) now streams and exposes four movement controls automatically. Open live view to use the device buttons or popup D-pad. Thanks to [J3G0 for testing streaming and movement](https://github.com/Kosztyk/xiaomi_camera_native/issues/16). [Release notes](RELEASE_NOTES_0.3.26.md)
+**New in 0.3.26** — The Xiaomi Smart Camera PTZ (`chuangmi.camera.ipc019`) now supports streaming and all four movement directions without experimental settings. Open live view to use the device buttons or popup D-pad. Thanks to [J3G0 for testing the camera in Home Assistant](https://github.com/Kosztyk/xiaomi_camera_native/issues/16#issuecomment-8217990122). [Release notes](RELEASE_NOTES_0.3.26.md)
 
 **0.3.25** — The Xiaomi Mijia Smart IP Camera H.265 1080P (CMSXJ13B, `chuangmi.camera.ipc013d`) now has four movement buttons and a D-pad in the camera popup. Thanks to [smarg120 for contributing and testing the controls](https://github.com/Kosztyk/xiaomi_camera_native/pull/15#issuecomment-8173856554). [Release notes](RELEASE_NOTES_0.3.25.md)
 
@@ -67,7 +67,7 @@ No go2rtc process, bridge container, add-on or Xiaomi native SDK is required by 
 
 The integration creates movement buttons automatically for the CS2 models with directions listed above and for `ipc019`. The C700 controls apply only to `chuangmi.camera.081ae2`. The CW100 Dual and AW300 have no movement controls. [Contributor report and model ID sources](docs/CAMERA_REPORT_2026-12-26_issue_14.md)
 
-The [ipc019 owner](docs/IPC019.md#hardware-verification) reported smooth H.265 video over TUTK/25 and working pan and tilt on firmware `4.3.9_0445`.
+On one `ipc019` running firmware `4.3.9_0445`, J3G0 confirmed physical movement in all four directions using both the popup D-pad and the device page buttons. Snapshots updated correctly, live view resumed after about a minute idle, and H.265 video over TUTK/25 stayed smooth for about 12 minutes. [Hardware test on v0.3.26b1](docs/IPC019.md#hardware-verification)
 
 The [CMSXJ13B owner](docs/PTZ_HARDWARE_VERIFICATION_2026-12-29_ipc013d.md) confirmed physical movement in all four directions using the buttons and popup D-pad on firmware `4.3.4_0509` over CS2/TCP.
 

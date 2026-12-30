@@ -10,7 +10,7 @@ Offline tests cover model and option isolation, Xiaomi vendor selection, signed 
 
 Run `python -m unittest discover -s tests`, `node --test tests/test_ipc020_frontend.js` and `python tools/validate_package.py`. Use `python tools/smoke_ipc019.py` for the additional loopback video test with FFmpeg (libx265 and libx264), aiohttp and cryptography installed.
 
-The simulated peer verifies the commands sent by the integration. For physical movement and cloud behavior, see the [owner report and its limitations](docs/IPC019.md#hardware-verification).
+In a [physical test on v0.3.26b1](https://github.com/Kosztyk/xiaomi_camera_native/issues/16#issuecomment-8217990122), J3G0 confirmed all four directions using the popup D-pad and device buttons, snapshot updates, playback after an idle period and smooth streaming for about 12 minutes. The beta required two switches. Stable v0.3.26 enables these features automatically.
 
 ## Release validation (0.3.25)
 
@@ -126,7 +126,7 @@ The GitHub workflow also runs the `HACS Validation` and
 
 ## Hardware and runtime compatibility
 
-In [issue #16](https://github.com/Kosztyk/xiaomi_camera_native/issues/16), J3G0 reported smooth video over TUTK/25 and working pan and tilt with v0.3.26b1 on one `chuangmi.camera.ipc019` running firmware `4.3.9_0445`. The owner did not report separate results for each Home Assistant control, snapshots or idle reconnection. [Hardware report](docs/IPC019.md#hardware-verification)
+In [issue #16](https://github.com/Kosztyk/xiaomi_camera_native/issues/16#issuecomment-8217990122), J3G0 tested one `chuangmi.camera.ipc019` running firmware `4.3.9_0445` over TUTK/25 on v0.3.26b1. The popup D-pad and device page buttons each moved the camera left, right, up and down. Snapshots refreshed and live view resumed after about 60 seconds idle. The owner reported 15,800 frames in total, zero automatic reconnects and zero dropped encoder frames. The two encoder restarts coincided with deliberate close-and-reopen tests. [Hardware report and counters](docs/IPC019.md#hardware-verification)
 
 In [PR #15](https://github.com/Kosztyk/xiaomi_camera_native/pull/15#issuecomment-8173856554), smarg120 confirmed all four directions from the buttons and popup D-pad on one CMSXJ13B (`chuangmi.camera.ipc013d`). The owner tested snapshots and reported zero reconnects on firmware `4.3.4_0509` over CS2/TCP. [Hardware report](docs/PTZ_HARDWARE_VERIFICATION_2026-12-29_ipc013d.md)
 
